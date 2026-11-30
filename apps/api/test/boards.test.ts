@@ -234,3 +234,27 @@ test('SH 보관 수집은 완료 목록을 별도로 조회하고 일정이 없�
   assert.equal(notice.sourceStatus, '접수마감');
   assert.throws(() => parseBoardList(list('now', true), 'sh', 'rental', 'suc'));
 });
+
+test('SH 본문 글의 접수기간·공고일·발표일을 흔한 날짜 표기에서 읽는다', () => {
+  const read = (body: string) => parseBoardDetail(detail(body), 'sh', entry);
+  const noYearEnd = read(
+    '■ 모집공고일 : 2026.11.20.(금) ■ 접수기간 : 2026.11.24.(화) ~ 12.07.(월) 18시까지 ○ 이메일 접수 ■ 당첨자발표 : 2027.02.19.(금) 예정',
+  );
+  assert.equal(noYearEnd.starts, '2026-11-24');
+  assert.equal(noYearEnd.deadline, '2026-12-07');
+  assert.equal(noYearEnd.announced, '2026-11-20');
+  assert.equal(noYearEnd.winnerDate, '2027-02-19');
+  const spaced = read('○ 신청기간 : 2026. 11. 30.(월) ~ 2026. 12. 04.(금) - 혼잡 예상');
+  assert.equal(spaced.starts, '2026-11-30');
+  assert.equal(spaced.deadline, '2026-12-04');
+  // 원문 연도 오기(끝 날짜가 시작보다 앞선 해)는 시작 연도로 맞춥니다.
+  const typo = read('○ 신청기간 : 2026. 11. 30.(월) ~ 2025. 12. 04.(금)');
+  assert.equal(typo.deadline, '2026-12-04');
+  const yearEnd = read('■ 접수 기간 : 2026.12.28.(월) ~ 1.05.(화)');
+  assert.equal(yearEnd.deadline, '2027-01-05');
+  const tableNoYear = read(
+    '<table><tr><th>접수기간</th><td>2026.11.20(목) ~ 11.25(화)</td></tr></table>',
+  );
+  assert.equal(tableNoYear.deadline, '2026-11-25');
+  assert.equal(read('■ 접수기간 : 첨부된 모집 공고문의 일정을 참조해 주세요').deadline, null);
+});

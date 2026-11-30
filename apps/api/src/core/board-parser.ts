@@ -18,6 +18,32 @@ function documentFrom(html: string) {
   return window;
 }
 const clean = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+
+type DateParts = readonly [number, number, number];
+/** "2026.11.24", "2026. 11. 24.", "2026년 11월 24일", 연도가 주어지면 "12.07"도 읽습니다. */
+function firstDate(text: string, year?: number): DateParts | null {
+  const full = text.match(/(\d{4})\s*[.\-년]\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})/);
+  if (full) return [Number(full[1]), Number(full[2]), Number(full[3])];
+  const short = year == null ? null : text.match(/^\s*(\d{1,2})\s*[.\-월]\s*(\d{1,2})/);
+  return short ? [year!, Number(short[1]), Number(short[2])] : null;
+}
+const isoDate = ([year, month, day]: DateParts) =>
+  dateOnly(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
+/** "시작 ~ 끝" 하나만 읽습니다. 끝 날짜의 연도가 없거나 원문 연도 오기로 시작보다 앞서면 시작 연도 기준으로 맞춥니다. */
+export function dateRange(value: string): [string, string] | null {
+  const parts = value.split(/[~∼〜]/);
+  if (parts.length !== 2) return null;
+  const from = firstDate(parts[0]);
+  const to = from && firstDate(parts[1], from[0]);
+  if (!from || !to) return null;
+  const start = isoDate(from);
+  let end = isoDate(to);
+  if (start && end && end < start) {
+    end = isoDate([from[0], to[1], to[2]]);
+    if (end && end < start) end = isoDate([from[0] + 1, to[1], to[2]]);
+  }
+  return start && end && end >= start ? [start, end] : null;
+}
 export function recruitmentTitle(title: string): boolean {
   return (
     /모집|공급공고|분양공고/.test(title) &&
@@ -190,13 +216,24 @@ export function parseBoardDetail(html: string, source: BoardSource, entry: Board
         .join(' ');
       if (/^(공급위치|소재지|주택소재지)$/.test(label)) address = value;
       if (!/^(청약|신청|접수|모집)(접수)?(기간|일정)$/.test(label)) continue;
-      const dates = [...value.matchAll(/\d{4}[-.]\d{1,2}[-.]\d{1,2}/g)].map((match) => {
-        const [year, month, day] = match[0].split(/[-.]/);
-        return dateOnly(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
-      });
-      if (dates.length === 2 && dates.every((date): date is string => date != null))
-        schedules.push({ label: clean(cells[0].textContent), start: dates[0], end: dates[1] });
+      const range = dateRange(value);
+      if (range)
+        schedules.push({ label: clean(cells[0].textContent), start: range[0], end: range[1] });
     }
+    // SH 상세는 표 없이 "■ 접수기간 : 2026.11.24.(화) ~ 12.07.(월)" 같은 본문 글로 씁니다.
+    const body = clean(content.textContent);
+    if (!schedules.length)
+      for (const match of body.matchAll(
+        /(?:청약|신청|접수)\s*(?:기간|일정)\s*[:：]\s*([^■○]{0,80})/g,
+      )) {
+        const range = dateRange(match[1]);
+        if (range) schedules.push({ label: '본문 접수기간', start: range[0], end: range[1] });
+      }
+    const labeledDate = (pattern: RegExp) => {
+      const found = body.match(pattern)?.[1];
+      const parts = found ? firstDate(found) : null;
+      return parts ? isoDate(parts) : null;
+    };
     const periods = [
       ...new Map(
         schedules.map((schedule) => [JSON.stringify([schedule.start, schedule.end]), schedule]),
@@ -232,11 +269,11 @@ export function parseBoardDetail(html: string, source: BoardSource, entry: Board
       priceBasis: '공식 게시판 첨부 공고문 금액·주택형 대조 필요',
       description:
         '공식 게시판 모집공고입니다. 게시일은 신청 자격 기준일이 아닙니다. 첨부 공고문에만 있는 일정·금액·신청 자격은 원문을 확인해 주세요.',
-      announced: null,
+      announced: labeledDate(/모집\s*공고일\s*[:：]\s*([^■○]{0,30})/),
       publicationDate: entry.posted,
       starts: periods.length === 1 ? periods[0].start : null,
       deadline,
-      winnerDate: null,
+      winnerDate: labeledDate(/(?:당첨자|예비입주자)\s*발표\s*[:：]\s*([^■○]{0,30})/),
       units: null,
       sourceUrl: entry.url,
       cancelled: /취소|철회|종료/.test(entry.title),
