@@ -5,7 +5,8 @@ services:
     branch: main
     region: singapore
     plan: 0.5c-512mb
-    schedule: '0 23 * * *'
+    # 매일 오전 9시 한국시간(UTC 00시)
+    schedule: '0 0 * * *'
     buildCommand: npm ci && npm run build:api
     startCommand: npm run data:cloud
     buildFilter:

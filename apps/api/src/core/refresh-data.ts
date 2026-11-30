@@ -15,7 +15,7 @@ export function missingRefreshKeys(env: Environment) {
     ['APPLYHOME_SERVICE_KEY', env.APPLYHOME_SERVICE_KEY],
     ['LH_SERVICE_KEY', env.LH_SERVICE_KEY],
     ['MYHOME_SERVICE_KEY 또는 LH_SERVICE_KEY', myhomeKey(env)],
-    ['APPLYHOME_RESULTS_SERVICE_KEY', env.APPLYHOME_RESULTS_SERVICE_KEY],
+    // 청약홈 결과 API(15098905)는 별도 승인이라 선택입니다. 없으면 refreshData가 결과 조회를 건너뜁니다.
   ]
     .filter(([, value]) => !value?.trim())
     .map(([key]) => key);
@@ -45,7 +45,12 @@ export async function refreshData(
     includeClosed: resultsConfigured,
   }))
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
-  for (const result of await collectLocal(store, { rawDir, env, includeIh: !strict }))
+  for (const result of await collectLocal(store, {
+    rawDir,
+    env,
+    includeIh: !strict,
+    includeSeoulYouth: true,
+  }))
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
   for (const result of await collectBoards(store, { rawDir, env }))
     console.log(

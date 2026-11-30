@@ -1,15 +1,24 @@
 import { isRecord } from '@cheongyak-moa/contracts';
-import type { Environment, FetchJSON, CollectionResult } from '@cheongyak-moa/contracts';
+import type { Environment, FetchJSON, CollectionResult, Notice } from '@cheongyak-moa/contracts';
 import { isActiveNotice, koreaToday } from '@cheongyak-moa/domain';
 import type { Store } from './store.js';
 import { myhomeKey } from './config.js';
 import { getJSON } from './collectors.js';
-import { MYHOME_BASE, MYHOME_FEEDS, myhomePage, normalizeMyhome } from './myhome.js';
+import {
+  MYHOME_BASE,
+  MYHOME_FEEDS,
+  applySupplement,
+  lhPanId,
+  lhSupplements,
+  myhomePage,
+  normalizeMyhome,
+} from './myhome.js';
 import { inspectNotice } from './data-quality.js';
 import { saveRaw } from './ingestion.js';
 import { boardIdentity } from './board-collectors.js';
 import { COVERAGE_UNITS } from './coverage.js';
 import { collectIH } from './ih-collector.js';
+import { collectSeoulYouth } from './seoul-youth.js';
 
 interface LocalCollectionOptions {
   env?: Environment;
@@ -19,6 +28,7 @@ interface LocalCollectionOptions {
   onlyFailed?: boolean;
   includeClosed?: boolean;
   includeIh?: boolean;
+  includeSeoulYouth?: boolean;
 }
 
 export async function collectLocal(
@@ -27,6 +37,7 @@ export async function collectLocal(
 ): Promise<CollectionResult[]> {
   const results: CollectionResult[] = [];
   for (const feed of MYHOME_FEEDS) results.push(...(await collectMyhomeFeed(store, feed, options)));
+  if (options.includeSeoulYouth) results.push(...(await collectSeoulYouth(store, options)));
   if (options.includeIh !== false && (options.env ?? process.env).IH_SERVICE_KEY?.trim())
     results.push(...(await collectIH(store, options)));
   return results;
@@ -117,11 +128,13 @@ async function collectMyhomeFeed(
       }));
     if (notices.some((notice) => notice.quality.some((issue) => issue.severity === 'error')))
       throw new Error('공고 필수 항목·접수 일정 오류');
-    const active = notices.filter((notice) => isActiveNotice(notice, today));
+    let active = notices.filter((notice) => isActiveNotice(notice, today));
     const terminal = notices.filter(
       (notice) => !isActiveNotice(notice, today) && (includeClosed || store.get(notice.id)),
     );
     const changes = new Map<string, number>();
+    const supplements = lhSupplements(rows, feed);
+    let supplemented = 0;
     store.transaction(() => {
       const existing = store.all();
       const boardIds = new Set(
@@ -129,7 +142,23 @@ async function collectMyhomeFeed(
           .filter((notice) => notice.provenance?.method === 'web' && notice.type === feed.type)
           .map((notice) => boardIdentity(notice.sourceUrl, notice.sourceId)),
       );
-      for (const notice of [...active, ...terminal]) {
+      // LH 목록 API 공고를 공고번호로 찾아 마이홈 일정·금액을 채웁니다.
+      const lhNotices = new Map(
+        existing
+          .filter((notice) => notice.sourceId === 'lh' && !notice.provider)
+          .map((notice) => [notice.externalId, notice]),
+      );
+      for (const [panId, supplement] of supplements) {
+        const target = lhNotices.get(panId);
+        if (!target) continue;
+        const { updatedAt, lastSeenAt, favorite, version, ...body } = target;
+        const next = applySupplement(body, supplement);
+        supplemented += Number(store.writeNotice({ ...next, quality: inspectNotice(next) }));
+      }
+      const isLhCopy = (notice: Notice) =>
+        notice.sourceId === 'lh' && lhNotices.has(lhPanId(notice.sourceUrl) ?? '');
+      active = active.filter((notice) => !isLhCopy(notice));
+      for (const notice of [...active, ...terminal.filter((notice) => !isLhCopy(notice))]) {
         const identity = boardIdentity(notice.sourceUrl, notice.sourceId);
         if (identity && boardIds.has(identity)) continue;
         changes.set(
@@ -137,7 +166,10 @@ async function collectMyhomeFeed(
           (changes.get(notice.sourceId) ?? 0) + Number(store.writeNotice(notice)),
         );
       }
-      const present = new Set(notices.map((notice) => notice.id));
+      // LH 목록과 겹치는 마이홈 사본은 present에서 빼서 이전에 저장된 중복도 내립니다.
+      const present = new Set(
+        notices.filter((notice) => !isLhCopy(notice)).map((notice) => notice.id),
+      );
       // 현재 모집 목록 누락은 마감으로 단정하지 않고 서비스 노출만 중단합니다.
       for (const old of existing)
         if (
@@ -153,7 +185,7 @@ async function collectMyhomeFeed(
       for (const run of runs) {
         const subset = active.filter((notice) => notice.sourceId === run.source);
         store.finishUnit(run.source, feed.unit, 'success', fetched, subset.length);
-        const message = `마이홈 ${feed.label} 목록 · ${subset.length}건 · ${changes.get(run.source) ?? 0}건 신규·변경 · 수집 대상 외 공급기관 ${prepared.ignored}행 제외. 해당 기관 자체 공고 전체를 뜻하지 않습니다.`;
+        const message = `마이홈 ${feed.label} 목록 · ${subset.length}건 · ${changes.get(run.source) ?? 0}건 신규·변경 · 수집 대상 외 공급기관 ${prepared.ignored}행 제외 · LH 공고 일정·금액 보강 ${supplemented}건. 해당 기관 자체 공고 전체를 뜻하지 않습니다.`;
         store.finishRun(
           run.id,
           'success',

@@ -25,13 +25,13 @@ Vercel에서는 임시 고객 또는 관리자 계정으로 로그인해 공고 
 
 ## 클라우드 공고 갱신
 
-Render에서 이 저장소의 `main` 브랜치와 [Render Blueprint](https://render.com/docs/infrastructure-as-code) 파일 `render.yaml`로 수집 서비스를 생성합니다. 수집 작업은 Render에서 실행 시간에 따라 과금됩니다. 템플릿은 매일 **오전 8시 한국시간(UTC 23시)**에도 같은 명령을 실행합니다.
+Render에서 이 저장소의 `main` 브랜치와 [Render Blueprint](https://render.com/docs/infrastructure-as-code) 파일 `render.yaml`로 수집 서비스를 생성합니다. 수집 작업은 Render에서 실행 시간에 따라 과금됩니다. 템플릿은 매일 **오전 9시 한국시간(UTC 00시)**에도 같은 명령을 실행합니다.
 
-1. Render의 수집 서비스에 `APPLYHOME_SERVICE_KEY`, `APPLYHOME_RESULTS_SERVICE_KEY`, `LH_SERVICE_KEY`, `MYHOME_SERVICE_KEY`를 설정합니다. LH 키에 마이홈 서비스 승인도 있으면 같은 키를 쓸 수 있습니다. 같은 서비스에 이 저장소의 Contents 쓰기 권한을 가진 `GITHUB_PUBLISH_TOKEN`을 설정합니다.
+1. Render의 수집 서비스에 `APPLYHOME_SERVICE_KEY`, `LH_SERVICE_KEY`, `MYHOME_SERVICE_KEY`를 설정합니다. 청약홈 결과 API(15098905) 승인이 있으면 `APPLYHOME_RESULTS_SERVICE_KEY`도 설정합니다. 없으면 경쟁률 조회만 건너뜁니다. LH 키에 마이홈 서비스 승인도 있으면 같은 키를 쓸 수 있습니다. 같은 서비스에 이 저장소의 Contents 쓰기 권한을 가진 `GITHUB_PUBLISH_TOKEN`을 설정합니다.
 2. Vercel 운영 프로젝트의 환경에 Render 서비스 ID인 `RENDER_REFRESH_SERVICE_ID`와 Render 작업 조회·생성이 가능한 `RENDER_REFRESH_API_KEY`를 설정하고 재배포합니다.
 3. 운영 사이트의 **데이터 현황 → 전체 데이터 갱신**을 눌러 실행합니다. 작업 상태는 관리 화면에서 확인하고, 실패 상세는 Render 작업 로그에서 확인합니다.
 
-클라우드 수집은 GitHub에 발행된 직전 공개 사본에서 시작합니다. 청약홈·LH·마이홈·SH/GH와 주택형별 공급 정보, 청약홈 APT 결과를 수집합니다. 인천도시공사 직접 API는 제외합니다. 필수 API와 가격·결과 검증이 성공하면 공개 사본만 GitHub에 반영하고 Vercel이 자동 배포합니다. 다른 작업이 공개 사본을 먼저 발행한 경우 GitHub가 이전 사본을 기준으로 한 변경을 거부합니다.
+클라우드 수집은 GitHub에 발행된 직전 공개 사본에서 시작합니다. 청약홈·LH·마이홈·서울 청년안심주택·SH/GH와 주택형별 공급 정보, 청약홈 APT 결과(키가 있을 때)를 수집합니다. 인천도시공사 직접 API는 제외합니다. 필수 API와 가격·결과 검증이 성공하면 공개 사본만 GitHub에 반영하고 Vercel이 자동 배포합니다. 다른 작업이 공개 사본을 먼저 발행한 경우 GitHub가 이전 사본을 기준으로 한 변경을 거부합니다.
 
 ## PC에서 공고 갱신
 

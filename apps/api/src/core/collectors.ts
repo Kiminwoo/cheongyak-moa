@@ -8,6 +8,7 @@ import { HOME_BASE, HOME_OPERATIONS, IMPORT_FORMATS, lhRows } from './normalizat
 import { collectionConfig } from './config.js';
 import { preparePayload, saveRaw } from './ingestion.js';
 import { inspectNotice } from './data-quality.js';
+import { keptSupplement } from './myhome.js';
 export { HOME_OPERATIONS, normalizeHome, normalizeLH, lhRows } from './normalization.js';
 
 function keyValue(value: string): string {
@@ -255,6 +256,7 @@ export async function collect(
               ? { pricing: existing.pricing, priceBasis: existing.priceBasis }
               : {}),
             ...(existing.aptResults ? { aptResults: existing.aptResults } : {}),
+            ...keptSupplement(existing),
           };
           return { ...preserved, quality: inspectNotice(preserved) };
         });
@@ -287,6 +289,23 @@ export async function collect(
         store.finishUnit(source, unit.unit, 'failed', fetched, 0, lastCode);
       }
     }
+    // LH 목록에는 접수 마감일이 없어 마감 공고가 계속 남습니다. 전 유형이 끝까지 성공했을 때만
+    // 조회 기간(게시일 기준) 안에 있는데 이번에 안 나온 공고의 노출을 중단합니다.
+    if (source === 'lh' && !failed && !onlyFailed)
+      store.transaction(() => {
+        for (const old of store.all())
+          if (
+            old.sourceId === 'lh' &&
+            !old.provider &&
+            !old.withdrawnFromProvider &&
+            !accepted.has(old.id) &&
+            old.announced != null &&
+            old.announced >= config.from
+          ) {
+            const { updatedAt, lastSeenAt, favorite, version, ...body } = old;
+            changes += Number(store.writeNotice({ ...body, withdrawnFromProvider: true }));
+          }
+      });
     const message =
       `유형별 조회 범위(현황 참고) · 유형 ${units.length - failed}/${units.length}개 성공 · 활성 ${total}건 · ${changes}건 신규·변경 · 원문 미검수` +
       (failed ? ` · 실패 ${failed}개 유형의 기존 공고 유지. ${failureMessages[lastCode]}` : '');

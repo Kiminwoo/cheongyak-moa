@@ -241,3 +241,132 @@ export function normalizeMyhome(
     }),
   };
 }
+
+const SUPPLEMENT_FIELDS = [
+  'starts',
+  'deadline',
+  'schedules',
+  'winnerDate',
+  'units',
+  'address',
+  'city',
+  'depositWon',
+  'monthlyWon',
+  'priceBasis',
+] as const;
+export type MyhomeSupplement = Pick<Notice, (typeof SUPPLEMENT_FIELDS)[number]>;
+
+/** LH 원문 링크의 공고번호(panId). LH 목록 API의 PAN_ID와 같습니다. */
+export function lhPanId(value: unknown): string | null {
+  try {
+    const url = new URL(text(value));
+    if (
+      url.protocol !== 'https:' ||
+      !(url.hostname === 'lh.or.kr' || url.hostname.endsWith('.lh.or.kr'))
+    )
+      return null;
+    const id = url.searchParams.get('panId');
+    return id && /^[A-Za-z0-9_-]{1,40}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 마이홈의 LH 단지별 행을 LH 공고번호별 접수 일정·임대 금액으로 묶습니다. */
+export function lhSupplements(
+  rows: Record<string, unknown>[],
+  feed: MyhomeFeed,
+): Map<string, MyhomeSupplement> {
+  const groups = new Map<string, Record<string, unknown>[]>();
+  for (const row of rows) {
+    if (issuerGroup(text(row.suplyInsttNm)) !== 'lh') continue;
+    const panId = lhPanId(row.url);
+    if (panId) groups.set(panId, [...(groups.get(panId) ?? []), row]);
+  }
+  const result = new Map<string, MyhomeSupplement>();
+  for (const [panId, group] of groups) {
+    const periods = [
+      ...new Set(group.map((row) => JSON.stringify([date(row.beginDe), date(row.endDe)]))),
+    ].map((value) => JSON.parse(value) as [string | null, string | null]);
+    const ends = periods.map((period) => period[1]);
+    const single = periods.length === 1;
+    const winners = new Set(group.map((row) => date(row.przwnerPresnatnDe)));
+    const addresses = new Set(group.map((row) => text(row.fullAdres)).filter(Boolean));
+    const cities = new Set(group.map((row) => text(row.signguNm)).filter(Boolean));
+    const supply = group.map((row) => Number(row.sumSuplyCo));
+    // 임대보증금이 있는 행만 금액 근거로 씁니다. 분양 행의 계약금·중도금은 분양가가 아닙니다.
+    const rents = feed.type === 'rental' ? group.filter((row) => Number(row.rentGtn) > 0) : [];
+    const deposits = rents.map((row) => Number(row.rentGtn));
+    const monthly = rents
+      .map((row) => Number(row.mtRntchrg))
+      .filter((v) => Number.isFinite(v) && v >= 0);
+    const sameAmounts = new Set(rents.map((row) => `${row.rentGtn}/${row.mtRntchrg}`)).size === 1;
+    result.set(panId, {
+      starts: single ? periods[0][0] : null,
+      deadline: ends.every((end): end is string => end != null)
+        ? (ends.sort().at(-1) ?? null)
+        : null,
+      schedules: periods.some(([start, end]) => start || end)
+        ? periods.map(([start, end], index) => ({
+            label: single ? '마이홈 제공 모집 기간' : `마이홈 단지별 기간 ${index + 1}`,
+            start,
+            end,
+          }))
+        : [],
+      winnerDate: winners.size === 1 ? [...winners][0] : null,
+      units: supply.every((value) => Number.isSafeInteger(value) && value > 0)
+        ? supply.reduce((sum, value) => sum + value, 0)
+        : null,
+      address:
+        addresses.size === 1
+          ? [...addresses][0]
+          : addresses.size > 1
+            ? '복수 공급지역 · 공고 원문 확인'
+            : '',
+      city: cities.size === 1 ? [...cities][0] : '',
+      depositWon: deposits.length ? Math.min(...deposits) : null,
+      monthlyWon: monthly.length ? Math.min(...monthly) : null,
+      priceBasis: sameAmounts
+        ? '마이홈 목록의 단지 임대 금액 · 주택형별 금액은 원문 확인'
+        : '마이홈 목록의 단지별 최저 보증금·월임대료 · 주택형별 금액은 원문 확인',
+    });
+  }
+  return result;
+}
+
+/** 원 공고의 출처 항목은 유지하고, 비어 있는 일정·금액만 마이홈 값으로 채웁니다. */
+export function applySupplement(notice: Notice, supplement: MyhomeSupplement): Notice {
+  const hasPrice =
+    notice.type === 'rental' && (supplement.depositWon != null || supplement.monthlyWon != null);
+  return {
+    ...notice,
+    starts: supplement.starts,
+    deadline: supplement.deadline,
+    schedules: supplement.schedules,
+    winnerDate: supplement.winnerDate ?? notice.winnerDate,
+    units: notice.units ?? supplement.units,
+    address: supplement.address || notice.address,
+    city: notice.city || supplement.city,
+    ...(hasPrice
+      ? {
+          depositWon: supplement.depositWon,
+          monthlyWon: supplement.monthlyWon,
+          priceBasis: supplement.priceBasis,
+        }
+      : {}),
+    provenance: {
+      method: notice.provenance?.method ?? 'api',
+      reviewStatus: 'unverified',
+      supplementedBy: 'myhome',
+    },
+  };
+}
+
+/** 원 출처 재수집이 이전에 보강한 값을 지우지 않도록 그대로 넘깁니다. */
+export function keptSupplement(existing: Notice): Partial<Notice> {
+  if (existing.provenance?.supplementedBy !== 'myhome') return {};
+  return {
+    ...Object.fromEntries(SUPPLEMENT_FIELDS.map((field) => [field, existing[field]])),
+    provenance: existing.provenance,
+  };
+}

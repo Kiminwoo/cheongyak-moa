@@ -173,3 +173,47 @@ test('LH 유형별 목록을 수집하되 접수 일정은 추정하지 않는�
     rmSync(dir, { recursive: true, force: true });
   }
 });
+test('LH 전 유형 수집이 성공하면 더 이상 조회되지 않는 조회 기간 내 공고를 내린다', async () => {
+  const s = new Store(':memory:', { seed: false }),
+    dir = mkdtempSync(join(tmpdir(), 'moa-lh-gone-'));
+  const reply = (rows) => async () => ({
+    ok: true,
+    json: async () => [{ dsSch: [{ SS_CODE: 'Y' }], dsList: rows }],
+  });
+  const lhRow = (id, posted) => ({
+    PAN_NM: 'LH ' + id,
+    PAN_ID: id,
+    UPP_AIS_TP_CD: '06',
+    DTL_URL: 'https://apply.lh.or.kr/test',
+    CNP_CD_NM: '서울',
+    PAN_NT_ST_DT: posted,
+    CLSG_DT: '2027.12.31',
+  });
+  const options = { env: { LH_SERVICE_KEY: 'mock-key' }, rawDir: dir, today: '2026-11-30' };
+  try {
+    await collect(s, {
+      ...options,
+      fetchFn: reply([lhRow('GONE', '2026.11.01'), lhRow('OLD', '2026.01.02')]),
+    });
+    assert.equal(s.get('lh:GONE').withdrawnFromProvider, undefined);
+    await collect(s, {
+      ...options,
+      fetchFn: async () => ({ ok: false, status: 500, json: async () => ({}) }),
+    });
+    assert.equal(
+      s.get('lh:GONE').withdrawnFromProvider,
+      undefined,
+      '실패한 수집으로 내리지 않는다',
+    );
+    await collect(s, { ...options, fetchFn: reply([]) });
+    assert.equal(s.get('lh:GONE').withdrawnFromProvider, true);
+    assert.equal(
+      s.get('lh:OLD').withdrawnFromProvider,
+      undefined,
+      '조회 기간 밖 공고는 판단하지 않는다',
+    );
+  } finally {
+    s.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
