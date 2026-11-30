@@ -267,3 +267,23 @@ test('변경 이력 조회・없는 경로・과대 입력 처리', async (t) =>
   });
   assert.equal(large.status, 413);
 });
+
+test('관리자가 정한 쉬운 비밀번호로 계정을 만들고 로그인한다', async (t) => {
+  const expiry = Date.now() + 60_000;
+  const admin = generateTemporaryAccount('admin', 'admin', expiry, 'example-admin!');
+  const customer = generateTemporaryAccount('client', 'client', expiry, 'demo');
+  assert.equal(admin.password, 'example-admin!');
+  const base = await fixture(t, new Store(':memory:'), {
+    accounts: [admin.account, customer.account],
+  });
+  const login = (username: string, password: string) =>
+    fetch(base + '/api/login', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ username, password }),
+    });
+  assert.equal((await login('admin', 'example-admin!')).status, 200);
+  assert.equal((await login('client', 'demo')).status, 200);
+  assert.equal((await login('admin', 'demo')).status, 401, '다른 계정 비밀번호는 거부한다');
+  assert.equal((await login('client', 'Demo')).status, 401);
+});

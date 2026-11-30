@@ -2,13 +2,13 @@
   {
     "username": "admin",
     "role": "admin",
-    "publicKey": "MCowBQYDK2VwAyEA0aiiKnhYRG9byDMgQbSf9VTh_tX2qDNJlK8ZcTysPQw",
-    "expiresAt": 1826795490934
+    "publicKey": "MCowBQYDK2VwAyEALt-4uv5BylxT_kYLtSJgF70MRSuXuFFluDs7xy5F6Oc",
+    "expiresAt": 1827566505246
   },
   {
     "username": "client",
     "role": "client",
-    "publicKey": "MCowBQYDK2VwAyEAF9s5DFkNzEnlO8SqneTLs1EebDzeuUWrgNjZ93GsPhc",
-    "expiresAt": 1826795490934
+    "publicKey": "MCowBQYDK2VwAyEArGEFKwoJHWcY0-imyLHN-gOLQyx0BUi_EZvfrjD3vzw",
+    "expiresAt": 1827566505246
   }
 ]
