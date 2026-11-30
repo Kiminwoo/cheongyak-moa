@@ -124,6 +124,9 @@ export function parseBoardList(
       );
       if (!anchor) continue;
       rowCount++;
+      // 당일 게시물의 "NEW" 같은 배지(span.icoNew)는 상세 제목에 없으므로 제목에서 뺍니다.
+      for (const badge of anchor.querySelectorAll('[class^="ico"], [class*=" ico"]'))
+        badge.remove();
       const title = clean(anchor.textContent);
       if (!recruitmentTitle(title)) continue;
       const id =

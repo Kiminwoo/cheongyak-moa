@@ -9,3 +9,4 @@ package-lock.json
 apps/web/public/app.js
 apps/web/public/app.js.map
 .githooks
+apps/api/snapshots/public-notices.snapshot.json
