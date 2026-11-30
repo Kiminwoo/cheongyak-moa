@@ -1,0 +1,39 @@
+name: Daily housing data refresh
+
+# 매일 오전 9시(한국시간, UTC 00:00)에 공고를 수집해 공개 사본을 main에 발행합니다.
+# main 변경은 연결된 Vercel 프로젝트가 자동 배포합니다.
+# GitHub 예약 실행은 부하에 따라 수십 분 늦게 시작될 수 있습니다.
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-housing-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm ci
+      - name: Build collector
+        run: npm run build:api
+      - name: Collect, validate and publish snapshot
+        run: npm run data:cloud
+        env:
+          APPLYHOME_SERVICE_KEY: ${{ secrets.APPLYHOME_SERVICE_KEY }}
+          LH_SERVICE_KEY: ${{ secrets.LH_SERVICE_KEY }}
+          MYHOME_SERVICE_KEY: ${{ secrets.MYHOME_SERVICE_KEY }}
+          APPLYHOME_RESULTS_SERVICE_KEY: ${{ secrets.APPLYHOME_RESULTS_SERVICE_KEY }}
+          # 저장소 기본 토큰으로 공개 사본 파일 하나만 갱신합니다.
+          GITHUB_PUBLISH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
