@@ -1,4 +1,11 @@
-import { createPrivateKey, createPublicKey, randomBytes, sign, verify } from 'node:crypto';
+import {
+  createPrivateKey,
+  createPublicKey,
+  randomBytes,
+  scryptSync,
+  sign,
+  verify,
+} from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isRecord } from '@cheongyak-moa/contracts';
 import type { AccountRole } from '@cheongyak-moa/contracts';
@@ -14,9 +21,14 @@ export const roles = ['admin', 'client'] as const;
 const sessionAge = 8 * 60 * 60 * 1000;
 const pkcs8Header = Buffer.from('302e020100300506032b657004220420', 'hex');
 
-function privateKey(password: string) {
-  const seed = Buffer.from(password, 'base64url');
-  if (seed.length !== 32 || seed.toString('base64url') !== password) return null;
+// 비밀번호와 계정 이름으로 서명 키를 만듭니다. 저장소에는 공개키만 남습니다.
+// shortcut: 짧은 비밀번호는 공개키로 오프라인 추측이 가능합니다. 중요 기능이 생기면 긴 무작위 비밀번호로 바꿉니다.
+function privateKey(username: string, password: string) {
+  if (!password || password.length > 200) return null;
+  const seed = scryptSync(password, `cheongyak-moa:${username}`, 32, {
+    N: 2 ** 15,
+    maxmem: 64 * 1024 * 1024,
+  });
   return createPrivateKey({
     key: Buffer.concat([pkcs8Header, seed]),
     format: 'der',
@@ -24,9 +36,13 @@ function privateKey(password: string) {
   });
 }
 
-export function generateTemporaryAccount(username: string, role: AccountRole, expiresAt: number) {
-  const password = randomBytes(32).toString('base64url');
-  const key = privateKey(password);
+export function generateTemporaryAccount(
+  username: string,
+  role: AccountRole,
+  expiresAt: number,
+  password = randomBytes(18).toString('base64url'),
+) {
+  const key = privateKey(username, password);
   if (!key) throw new Error('임시 계정 키 생성 실패');
   const publicKey = createPublicKey(key)
     .export({ format: 'der', type: 'spki' })
@@ -139,7 +155,7 @@ export function createAccountAuth(
     }
     if (isRecord(body) && typeof body.username === 'string' && typeof body.password === 'string') {
       const account = [...keys.values()].find((value) => value.username === body.username);
-      const key = privateKey(body.password);
+      const key = privateKey(body.username, body.password);
       if (account && account.expiresAt > time && key && createPublicKey(key).equals(account.key)) {
         const expiry = Math.min(time + sessionAge, account.expiresAt);
         const payload = `${account.role}.${expiry}`;
