@@ -503,3 +503,61 @@ test('공공지원 민간임대의 주택형 공급금액과 청약신청금을 
   assert.match(section.textContent, /청년 3.*신혼 2/);
   assert.match(section.textContent, /30만원/);
 });
+
+async function mount(t, render) {
+  const w = new Window({ url: 'http://localhost:4310' });
+  const prior = new Map();
+  for (const [key, value] of Object.entries({
+    window: w,
+    document: w.document,
+    navigator: w.navigator,
+    HTMLElement: w.HTMLElement,
+    Event: w.Event,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  })) {
+    prior.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+    Object.defineProperty(globalThis, key, { value, writable: true, configurable: true });
+  }
+  const { createRoot } = await import('react-dom/client');
+  const container = w.document.createElement('div');
+  w.document.body.append(container);
+  const root = createRoot(container);
+  await act(async () => root.render(render()));
+  t.after(async () => {
+    await act(async () => root.unmount());
+    await w.happyDOM.abort();
+    for (const [key, descriptor] of prior) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+  });
+  return container;
+}
+
+test('로그인 확인을 기다리는 동안 빈 로그인 폼 대신 화면 틀 스켈레톤을 보여준다', async (t) => {
+  const { default: AccountGate } = await import('../src/AccountGate.js');
+  let answerSession;
+  const gate = await mount(t, () => (
+    <AccountGate
+      requestFn={() =>
+        new Promise((resolve) => {
+          answerSession = resolve;
+        })
+      }
+    />
+  ));
+  assert.ok(gate.querySelector('.workspace[aria-busy="true"] .card.sk-card'));
+  assert.equal(gate.querySelector('form'), null, '확인 전에는 빈 로그인 폼을 보이지 않는다');
+  await act(async () => answerSession({ role: null }));
+  assert.equal(gate.querySelector('.sk'), null);
+  assert.ok(gate.querySelector('form'));
+});
+
+test('첫 공고 데이터를 기다리는 동안 통계·카드 스켈레톤을 보여준다', async (t) => {
+  const app = await mount(t, () => <App requestFn={() => new Promise(() => {})} />);
+  const busy = app.querySelector('.workspace[aria-busy="true"]');
+  assert.ok(busy);
+  assert.equal(busy.querySelectorAll('.stats .stat').length, 3);
+  assert.equal(busy.querySelectorAll('.cards .sk-card').length, 6);
+  assert.match(busy.textContent, /불러오고 있어요/, '화면낭독기에는 로딩 중임을 알린다');
+});

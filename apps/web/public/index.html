@@ -19,10 +19,59 @@
   </head>
   <body>
     <div id="root">
+      <!-- 앱 스크립트가 받아지기 전 첫 화면. src/Skeleton.tsx의 PageSkeleton과 같은 구조입니다. -->
+      <header class="header" aria-hidden="true">
+        <div class="header-inner">
+          <span class="sk sk-brand"></span>
+          <span class="sk sk-nav"></span>
+        </div>
+      </header>
       <main class="container">
-        <div class="empty loading-panel">
-          <h1>청약모아</h1>
-          <p>청약모아 화면을 준비하고 있습니다.</p>
+        <span class="sk sk-hero" aria-hidden="true"></span>
+        <div class="workspace" role="status" aria-busy="true">
+          <span class="sr-only">청약모아 화면을 준비하고 있습니다</span>
+          <aside class="sidebar sk-sidebar" aria-hidden="true">
+            <span class="sk sk-h-lg sk-w-60"></span>
+            <span class="sk sk-w-90"></span>
+            <span class="sk sk-w-75"></span>
+            <span class="sk sk-block"></span>
+            <span class="sk sk-w-45"></span>
+            <span class="sk-row sk-wrap"
+              ><span class="sk sk-pill"></span><span class="sk sk-pill"></span
+              ><span class="sk sk-pill"></span
+            ></span>
+          </aside>
+          <section class="results" aria-hidden="true">
+            <div class="sk-stack sk-heading">
+              <span class="sk sk-h-sm sk-w-20"></span>
+              <span class="sk sk-h-xl sk-w-45"></span>
+              <span class="sk sk-w-60"></span>
+            </div>
+            <div class="stats">
+              <div class="stat"><span class="sk sk-h-xl sk-w-60"></span></div>
+              <div class="stat"><span class="sk sk-h-xl sk-w-60"></span></div>
+              <div class="stat"><span class="sk sk-h-xl sk-w-60"></span></div>
+            </div>
+            <span class="sk sk-toolbar"></span>
+            <div class="cards">
+              <div class="card sk-card">
+                <span class="sk sk-h-lg sk-w-90"></span><span class="sk sk-w-75"></span
+                ><span class="sk sk-w-45"></span>
+              </div>
+              <div class="card sk-card">
+                <span class="sk sk-h-lg sk-w-90"></span><span class="sk sk-w-75"></span
+                ><span class="sk sk-w-45"></span>
+              </div>
+              <div class="card sk-card">
+                <span class="sk sk-h-lg sk-w-90"></span><span class="sk sk-w-75"></span
+                ><span class="sk sk-w-45"></span>
+              </div>
+              <div class="card sk-card">
+                <span class="sk sk-h-lg sk-w-90"></span><span class="sk sk-w-75"></span
+                ><span class="sk sk-w-45"></span>
+              </div>
+            </div>
+          </section>
         </div>
       </main>
     </div>

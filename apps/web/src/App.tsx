@@ -31,6 +31,7 @@ import {
   NoticeDetail,
 } from './components.js';
 import DataConnections from './DataConnections.js';
+import { LinesSkeleton, WorkspaceSkeleton } from './Skeleton.js';
 
 function useInstallation() {
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null),
@@ -142,6 +143,7 @@ function ProductionAdminSummary({ requestFn }: { requestFn: RequestFn }) {
   return (
     <div className="detail-alert">
       <h3>운영 데이터 현황</h3>
+      {!summary && !error && <LinesSkeleton label="운영 데이터 현황을 불러오고 있어요" />}
       {summary && (
         <p>
           공고 사본{' '}
@@ -599,31 +601,30 @@ export default function App({
               </section>
             </div>
           </>
+        ) : loading ? (
+          <WorkspaceSkeleton />
         ) : (
           <div className="empty loading-panel" role="status">
             <span className="empty-icon" aria-hidden="true">
               ⌂
             </span>
-            <h2>{loading ? '청약 정보를 불러오고 있어요' : '서비스에 연결하지 못했어요'}</h2>
+            <h2>서비스에 연결하지 못했어요</h2>
             <p>
-              {loading
-                ? '나에게 맞는 기회를 준비하고 있어요.'
-                : 'PC에서 서버를 실행하고 다시 연결해 주세요. 청약·사용자 정보는 오프라인 저장하지 않습니다.'}
+              PC에서 서버를 실행하고 다시 연결해 주세요. 청약·사용자 정보는 오프라인 저장하지
+              않습니다.
             </p>
-            {!loading && (
-              <button
-                className="primary"
-                onClick={() => {
-                  setLoading(true);
-                  refresh().catch(() => {
-                    setLoading(false);
-                    setMessage('서버 실행 상태를 확인해 주세요.');
-                  });
-                }}
-              >
-                다시 연결
-              </button>
-            )}
+            <button
+              className="primary"
+              onClick={() => {
+                setLoading(true);
+                refresh().catch(() => {
+                  setLoading(false);
+                  setMessage('서버 실행 상태를 확인해 주세요.');
+                });
+              }}
+            >
+              다시 연결
+            </button>
           </div>
         )}
         <footer className="footer">
