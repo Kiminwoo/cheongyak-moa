@@ -981,3 +981,21 @@ textarea {
     min-height: 36px;
   }
 }
+
+/* 로딩 스켈레톤의 휴대폰 크기 */
+@media (max-width: 760px),
+  (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  .sk-hero {
+    height: 234px;
+    margin-bottom: 18px;
+  }
+  .sk-nav {
+    display: none;
+  }
+  .sk-card {
+    min-height: 196px;
+  }
+  .sk-sidebar .sk-block {
+    display: none;
+  }
+}

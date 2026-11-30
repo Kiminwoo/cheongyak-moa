@@ -9,6 +9,7 @@ import type {
 } from '@cheongyak-moa/contracts';
 import type { ReactNode, RefObject, FormEvent } from 'react';
 import type { CalendarCell } from './lib.js';
+import { LinesSkeleton } from './Skeleton.js';
 interface NavigationProps {
   readOnly?: boolean;
   view: View;
@@ -1085,12 +1086,14 @@ export function NoticeDetail({
       {!readOnly && (
         <section className="detail-section">
           <h3>원본과 변경 이력</h3>
-          <p>
-            {error ||
-              (versions
-                ? versions.map((v) => `v${v.version} · ${dateTime(v.createdAt)}`).join(' / ')
-                : '변경 이력을 확인하고 있어요…')}
-          </p>
+          {error || versions ? (
+            <p>
+              {error ||
+                versions!.map((v) => `v${v.version} · ${dateTime(v.createdAt)}`).join(' / ')}
+            </p>
+          ) : (
+            <LinesSkeleton label="변경 이력을 확인하고 있어요" lines={1} />
+          )}
         </section>
       )}
       <div className="detail-actions">

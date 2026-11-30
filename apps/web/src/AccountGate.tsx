@@ -4,6 +4,7 @@ import { errorMessage, isRecord } from '@cheongyak-moa/contracts';
 import type { AccountRole, RequestFn } from '@cheongyak-moa/contracts';
 import { request } from './lib.js';
 import App from './App.js';
+import { PageSkeleton } from './Skeleton.js';
 
 export default function AccountGate({ requestFn = request }: { requestFn?: RequestFn }) {
   const [role, setRole] = useState<AccountRole | null>(null);
@@ -65,6 +66,8 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
     setError('');
   }
   if (role) return <App requestFn={sessionRequest} account={{ role, logout }} />;
+  // 로그인 여부를 확인하는 동안에는 빈 로그인 폼 대신 화면 틀을 보여줍니다.
+  if (!ready) return <PageSkeleton />;
   return (
     <main aria-labelledby="login-title" className="account-screen">
       <section className="account-card">
