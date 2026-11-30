@@ -73,6 +73,7 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
       <section className="account-card">
         <img src="/favicon.svg" alt="" width="48" height="48" />
         <h1 id="login-title">청약모아 로그인</h1>
+        <p className="account-subtitle">흩어진 청약 공고를 한곳에서 확인하세요.</p>
         <form onSubmit={login}>
           <label htmlFor="account-name">계정</label>
           <input

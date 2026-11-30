@@ -999,3 +999,58 @@ textarea {
     display: none;
   }
 }
+
+/* 데스크톱: 목록을 내려도 필터가 화면에 남도록 사이드바를 고정합니다. */
+@media (min-width: 1001px) {
+  .workspace > .sidebar:not(.sk-sidebar) {
+    position: sticky;
+    top: 20px;
+    max-height: calc(100vh - 40px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+
+/* 휴대폰: 첫 화면에서 공고가 더 빨리 보이도록 상단을 줄이고 헤더 버튼을 정리합니다. */
+@media (max-width: 760px),
+  (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  .hero {
+    min-height: 0;
+    padding: 18px 18px 14px;
+  }
+  .hero-description {
+    display: none;
+  }
+  .data-notice {
+    margin: 10px 0 14px;
+    padding: 10px 12px;
+  }
+  .header-actions .local-chip,
+  .header-actions .install-button {
+    white-space: nowrap;
+  }
+  .header-actions .install-button .action-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .header-actions .install-button span[aria-hidden] {
+    display: inline;
+    font-size: 16px;
+  }
+}
+
+/* 휴대폰: 아직 비어 있는 조건 요약과 반복 설명은 숨겨 공고를 위로 올립니다. */
+@media (max-width: 760px),
+  (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+  .sidebar #profile-summary.empty-profile {
+    display: none;
+  }
+  .hero .eyebrow,
+  .results-heading p:not(.eyebrow) {
+    display: none;
+  }
+}
