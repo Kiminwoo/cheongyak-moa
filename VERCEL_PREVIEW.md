@@ -23,7 +23,17 @@ Vercel에서는 임시 고객 또는 관리자 계정으로 로그인해 공고 
 
 `main`에 병합하면 연결된 Vercel 프로젝트의 운영 주소에 자동 배포됩니다. CI에서도 인증 환경변수 없이 배포 패키지를 검사합니다.
 
-## 클라우드 공고 갱신
+## 매일 오전 9시 자동 갱신 (GitHub Actions, 기본)
+
+`.github/workflows/daily-refresh.yml`이 매일 **오전 9시 한국시간(UTC 00시)**에 `npm run data:cloud`를 실행합니다. 직전 공개 사본에서 시작해 청약홈·LH·마이홈·서울 청년안심주택·SH/GH를 수집하고, 검증을 통과하면 공개 사본 파일만 `main`에 커밋합니다. Vercel이 그 커밋을 자동 배포합니다. GitHub 예약 실행은 부하에 따라 늦게 시작될 수 있습니다.
+
+1. GitHub 저장소 **Settings → Secrets and variables → Actions**에 `APPLYHOME_SERVICE_KEY`, `LH_SERVICE_KEY`, `MYHOME_SERVICE_KEY`를 등록합니다. 청약홈 결과 API(15098905) 승인이 있으면 `APPLYHOME_RESULTS_SERVICE_KEY`도 등록합니다. 없으면 경쟁률 조회만 건너뜁니다.
+2. 발행에는 저장소 기본 토큰(`GITHUB_TOKEN`, contents 쓰기)을 사용하므로 별도 토큰이 필요 없습니다.
+3. **Actions → Daily housing data refresh → Run workflow**로 즉시 실행해 확인할 수 있습니다.
+
+운영 사이트 관리 화면의 **전체 데이터 갱신** 버튼은 아래 Render 작업을 호출하므로 Render를 설정하지 않으면 비활성으로 표시됩니다. Render와 GitHub Actions를 동시에 운영하면 같은 사본을 두 곳에서 발행해 한쪽이 HTTP 409로 실패합니다. 하나만 사용하세요.
+
+## 클라우드 공고 갱신 (Render, 선택)
 
 Render에서 이 저장소의 `main` 브랜치와 [Render Blueprint](https://render.com/docs/infrastructure-as-code) 파일 `render.yaml`로 수집 서비스를 생성합니다. 수집 작업은 Render에서 실행 시간에 따라 과금됩니다. 템플릿은 매일 **오전 9시 한국시간(UTC 00시)**에도 같은 명령을 실행합니다.
 
