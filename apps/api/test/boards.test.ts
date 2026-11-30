@@ -258,3 +258,18 @@ test('SH 본문 글의 접수기간·공고일·발표일을 흔한 날짜 표�
   assert.equal(tableNoYear.deadline, '2026-11-25');
   assert.equal(read('■ 접수기간 : 첨부된 모집 공고문의 일정을 참조해 주세요').deadline, null);
 });
+
+test('당일 게시물의 NEW 배지를 제목에서 빼고 상세 제목과 맞춘다', () => {
+  const title = '자립준비청년 2026년 하반기 청년 매입임대주택 우선공급 입주자 모집공고';
+  const list = `<table><thead><tr><th>번호</th><th>제목</th><th>등록일</th></tr></thead><tbody>
+  <tr><td>1</td><td class="txtL"><a href="#" class="ellipsis icon" onclick="javascript:getDetailView('314150');return false;">
+  <span class="icoNew">NEW</span> ${title}</a></td><td>2026-11-30</td></tr></tbody></table>`;
+  const [listed] = parseBoardList(list, 'sh').entries;
+  assert.equal(listed.title, title);
+  const notice = parseBoardDetail(
+    `<table><tr><th>${title}</th></tr><tr><td class="cont">■ 접수기간 : 2026.12.01.(화) ~ 12.05.(토) 18시까지 안내</td></tr></table>`,
+    'sh',
+    listed,
+  );
+  assert.equal(notice.deadline, '2026-12-05');
+});
