@@ -68,7 +68,7 @@ export interface AptResults {
 export interface Notice {
   aptResults?: AptResults;
   issuerName?: string;
-  provider?: 'myhome' | 'sh-board' | 'gh-board' | 'ih-api';
+  provider?: 'myhome' | 'sh-board' | 'gh-board' | 'ih-api' | 'seoul-youth';
   publicationDate?: string;
   withdrawnFromProvider?: boolean;
   pricing?: {
@@ -108,7 +108,12 @@ export interface Notice {
   sourceStatus?: string | null;
   schedules?: Schedule[];
   quality?: QualityIssue[];
-  provenance?: { method: CollectionMethod; reviewStatus: 'unverified' };
+  provenance?: {
+    method: CollectionMethod;
+    reviewStatus: 'unverified';
+    // 원 출처 목록에 없는 일정·금액을 마이홈 행으로 채운 공고입니다.
+    supplementedBy?: 'myhome';
+  };
 }
 export interface SupplyPrice {
   model: string;

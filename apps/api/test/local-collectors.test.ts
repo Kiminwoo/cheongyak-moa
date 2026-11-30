@@ -238,3 +238,108 @@ test('공공분양 API의 LH·지자체 공고를 저장하고 공공임대와 �
   assert.deepEqual(retried, ['/1613000/HWSPR02/ltRsdtRcritNtcList']);
   assert.equal(store.get(saleNotice.id).withdrawnFromProvider, true);
 });
+
+test('마이홈의 LH 행으로 LH 공고의 접수 일정·임대 금액을 보강하고 중복 저장하지 않는다', async (t) => {
+  const { store, rawDir } = setup(t);
+  const { collect } = await import('../src/core/collectors.js');
+  const lhOptions = {
+    env: { LH_SERVICE_KEY: 'mock-key' },
+    rawDir,
+    fetchFn: async (url) => ({
+      ok: true,
+      json: async () => [
+        {
+          dsSch: [{ SS_CODE: 'Y' }],
+          dsList: [
+            {
+              PAN_NM: 'LH 공고 ' + url.searchParams.get('UPP_AIS_TP_CD'),
+              PAN_ID: 'ID-' + url.searchParams.get('UPP_AIS_TP_CD'),
+              DTL_URL: 'https://apply.lh.or.kr/test',
+              CNP_CD_NM: '충청남도',
+              PAN_NT_ST_DT: '2026.11.16',
+              CLSG_DT: '2026.12.31',
+            },
+          ],
+        },
+      ],
+    }),
+  };
+  await collect(store, lhOptions);
+  assert.equal(store.get('lh:ID-06').deadline, null);
+  const lhRow = (panId, extra) => ({
+    ...row,
+    pblancNm: 'LH 마이홈 공고 ' + panId,
+    suplyInsttNm: 'LH',
+    brtcNm: '충청남도',
+    signguNm: '아산시',
+    fullAdres: '충청남도 아산시 테스트로 1',
+    url: `https://apply.lh.or.kr/lhapply/apply/wt/wrtanc/selectWrtancInfo.do?panId=${panId}&mi=1026`,
+    beginDe: '20261130',
+    endDe: '20261202',
+    przwnerPresnatnDe: '20270223',
+    ...extra,
+  });
+  const rental = [
+    lhRow('ID-06', {
+      pblancId: '1',
+      houseSn: 1,
+      rentGtn: 8000000,
+      mtRntchrg: 90000,
+      sumSuplyCo: 30,
+    }),
+    lhRow('ID-06', {
+      pblancId: '1',
+      houseSn: 2,
+      rentGtn: 5602000,
+      mtRntchrg: 63030,
+      sumSuplyCo: 20,
+    }),
+  ];
+  const sale = [
+    lhRow('ID-05', { pblancId: '2', houseTyNm: '아파트', enty: 47114000, endDe: '20261210' }),
+    lhRow('NOT-IN-LH', { pblancId: '3', houseTyNm: '아파트' }),
+  ];
+  const isSale = (url) => url.pathname.endsWith('/' + MYHOME_FEEDS[1].operation);
+  await collectLocal(store, {
+    env: { MYHOME_SERVICE_KEY: 'fake-key' },
+    rawDir,
+    today: '2026-11-30',
+    fetchFn: async (url) => ({ ok: true, json: async () => payload(isSale(url) ? sale : rental) }),
+  });
+
+  const rentalNotice = store.get('lh:ID-06');
+  assert.equal(rentalNotice.starts, '2026-11-30');
+  assert.equal(rentalNotice.deadline, '2026-12-02');
+  assert.equal(rentalNotice.winnerDate, '2027-02-23');
+  assert.equal(rentalNotice.depositWon, 5602000);
+  assert.equal(rentalNotice.monthlyWon, 63030);
+  assert.equal(rentalNotice.units, 50);
+  assert.equal(rentalNotice.address, '충청남도 아산시 테스트로 1');
+  assert.match(rentalNotice.priceBasis, /마이홈/);
+  assert.equal(rentalNotice.provenance.supplementedBy, 'myhome');
+  const codes = rentalNotice.quality.map((issue) => issue.code);
+  assert.ok(!codes.includes('schedule_missing') && !codes.includes('price_missing'));
+
+  const saleNotice = store.get('lh:ID-05');
+  assert.equal(saleNotice.deadline, '2026-12-10');
+  assert.equal(saleNotice.priceWon, null, '분양 금액은 계약금 일부라 추정하지 않는다');
+  assert.equal(
+    store.get('myhome:sale:lh:2'),
+    undefined,
+    'LH 목록에 있는 공고는 중복 저장하지 않는다',
+  );
+  assert.equal(store.get('myhome:sale:lh:3').sourceId, 'lh', 'LH 목록에 없는 공고는 유지한다');
+
+  const version = store.get('lh:ID-06').version;
+  await collect(store, lhOptions);
+  assert.equal(
+    store.get('lh:ID-06').deadline,
+    '2026-12-02',
+    'LH 재수집이 보강 일정을 지우지 않는다',
+  );
+  assert.equal(
+    store.get('lh:ID-06').version,
+    version,
+    '변경 없는 재수집은 새 버전을 만들지 않는다',
+  );
+});

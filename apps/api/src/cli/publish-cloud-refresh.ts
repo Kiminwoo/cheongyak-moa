@@ -33,8 +33,11 @@ if (!token || missing.length) {
     stage = 'GitHub 사본 발행';
     await publisher.publish(readFileSync(join(root, snapshotPath), 'utf8'), sha);
     console.log(`공개 사본 발행 완료 · ${snapshotAt} · Vercel 배포 요청`);
-  } catch {
-    console.error(`클라우드 갱신 실패 · ${stage} 단계에서 중단됐습니다.`);
+  } catch (error) {
+    // GitHub 발행 오류(HTTP 401·409 등)는 비밀값 없이 만들어지므로 원인을 남깁니다.
+    const detail =
+      stage === 'GitHub 사본 발행' && error instanceof Error ? ` (${error.message})` : '';
+    console.error(`클라우드 갱신 실패 · ${stage} 단계에서 중단됐습니다.${detail}`);
     process.exitCode = 1;
   } finally {
     store?.close();
