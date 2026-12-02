@@ -269,11 +269,46 @@ test('인증 오류가 나면 나머지 공고 조회를 멈추고 기존 값을
         };
       },
     });
-    assert.equal(calls, 1);
+    // 공급정보와 상세정보를 각각 한 번씩 시도한 뒤 둘 다 멈춥니다.
+    assert.equal(calls, 2);
     assert.equal(result.failed, 1);
     assert.equal(result.unqueried, 1);
     assert.ok(result.message.includes('활용 승인'));
     assert.equal(store.get('lh:1')?.pricing, undefined);
+  } finally {
+    store.close();
+  }
+});
+
+test('상세정보만 승인 전이면 공급정보는 계속 반영한다', async () => {
+  const store = new Store(':memory:', { seed: false });
+  try {
+    for (const suffix of ['1', '2'])
+      store.upsert({ ...normalizeLH(listRow), id: `lh:${suffix}`, externalId: suffix });
+    const requested: string[] = [];
+    const result = await collectLhDetails(store, {
+      env: { LH_SERVICE_KEY: 'fake-key' },
+      today: '2026-11-08',
+      rawDir: mkdtempSync(join(tmpdir(), 'lh-detail-')),
+      fetchFn: async (url) => {
+        const supply = url.href.startsWith(LH_SUPPLY_URL);
+        requested.push(supply ? 'supply' : 'detail');
+        const panId = url.searchParams.get('PAN_ID');
+        return supply
+          ? {
+              ok: true,
+              status: 200,
+              json: async () => [{ dsSch: [{ PAN_ID: panId }] }, ...rentalSupply.slice(1)],
+            }
+          : { ok: false, status: 401, json: async () => ({}) };
+      },
+    });
+    assert.deepEqual(requested, ['supply', 'detail', 'supply']);
+    assert.equal(result.updated, 2);
+    assert.ok(result.message.includes('상세정보(일정) API 활용 승인'));
+    assert.ok(!result.message.includes('공급정보 API 활용'));
+    assert.equal(store.get('lh:2')?.pricing?.basis, 'lh-supply');
+    assert.equal(store.get('lh:2')?.starts, null);
   } finally {
     store.close();
   }
