@@ -299,51 +299,75 @@ export async function collectLhDetails(
     .sort((a, b) => (b.announced ?? '').localeCompare(a.announced ?? ''))
     .slice(0, MAX_NOTICES);
   const run = store.beginRun('lh', 'api');
+  // 공급정보·상세정보는 활용 승인이 따로라, 한쪽이 인증·접속 오류여도 다른 쪽은 계속 조회합니다.
+  const apis = {
+    supply: { label: '공급정보', stopped: '' },
+    detail: { label: '상세정보(일정)', stopped: '' },
+  };
+  const stopping = ['authentication', 'network_denied', 'timeout'];
+  const code = (error: unknown) =>
+    isRecord(error) ? String(error.publicCode ?? 'invalid_response') : 'invalid_response';
   let updated = 0,
     empty = 0,
-    failed = 0;
-  let failureCode = '';
+    failed = 0,
+    unqueried = 0;
   for (const notice of candidates) {
-    try {
-      const codes = notice.lhCodes!;
-      const panId = notice.externalId;
-      let models: SupplyPrice[] = [];
-      if (SUPPLY_TYPES.has(codes.upperType)) {
+    if (apis.supply.stopped && apis.detail.stopped) {
+      unqueried++;
+      continue;
+    }
+    const codes = notice.lhCodes!;
+    const panId = notice.externalId;
+    let models: SupplyPrice[] = [];
+    let schedule: LhSchedule | null = null;
+    let noticeFailed = false;
+    if (SUPPLY_TYPES.has(codes.upperType) && !apis.supply.stopped) {
+      try {
         const payload = await getJSON(request(LH_SUPPLY_URL, key, panId, codes), fetchFn);
         models = normalizeLhSupply(lhBlocks(payload, panId));
         saveRaw(rawDir, 'lh-supply', run, panId, payload);
+      } catch (error) {
+        noticeFailed = true;
+        if (stopping.includes(code(error))) apis.supply.stopped = code(error);
       }
-      const payload = await getJSON(request(LH_DETAIL_URL, key, panId, codes), fetchFn);
-      const schedule = normalizeLhSchedule(lhBlocks(payload, panId));
-      saveRaw(rawDir, 'lh-detail', run, panId, payload);
-      if (!models.length && !schedule) {
-        empty++;
-        continue;
+    }
+    if (!apis.detail.stopped) {
+      try {
+        const payload = await getJSON(request(LH_DETAIL_URL, key, panId, codes), fetchFn);
+        schedule = normalizeLhSchedule(lhBlocks(payload, panId));
+        saveRaw(rawDir, 'lh-detail', run, panId, payload);
+      } catch (error) {
+        noticeFailed = true;
+        if (stopping.includes(code(error))) apis.detail.stopped = code(error);
       }
+    }
+    if (models.length || schedule) {
       // 같은 실행 중 다른 단계가 바꾼 값을 덮지 않도록 최신 본문에 적용합니다.
       const current = store.get(notice.id);
-      if (!current) throw new Error('공고가 삭제되었습니다.');
-      const { updatedAt, lastSeenAt, favorite, version, ...body } = current;
-      store.upsert(applyLhDetail(body, { models, schedule }));
-      updated++;
-    } catch (error) {
-      failed++;
-      failureCode = isRecord(error)
-        ? String(error.publicCode ?? 'invalid_response')
-        : 'invalid_response';
-      if (['authentication', 'network_denied', 'timeout'].includes(failureCode)) break;
+      if (current) {
+        const { updatedAt, lastSeenAt, favorite, version, ...body } = current;
+        store.upsert(applyLhDetail(body, { models, schedule }));
+        updated++;
+        continue;
+      }
     }
+    if (noticeFailed) failed++;
+    else empty++;
   }
-  const unqueried = candidates.length - updated - empty - failed;
-  const reason =
-    failureCode === 'authentication'
-      ? ' 공급정보·상세 API 활용 승인 상태 확인 필요.'
-      : failureCode === 'network_denied'
-        ? ' 실행 환경의 API 접속 차단.'
-        : failureCode === 'timeout'
-          ? ' API 연결 지연·실패.'
-          : '';
-  const message = `LH 공급정보·일정 ${updated}건 반영 · 미제공 ${empty}건 · 실패 ${failed}건 · 미조회 ${unqueried}건 · 대상 ${candidates.length}건.${reason} 실패·미제공 공고의 기존 값은 유지됩니다.`;
-  store.finishRun(run, failed ? 'failed' : 'success', updated, message);
+  const reasons = Object.values(apis)
+    .filter((api) => api.stopped)
+    .map(
+      (api) =>
+        ` ${api.label} API ${
+          api.stopped === 'authentication'
+            ? '활용 승인 상태 확인 필요'
+            : api.stopped === 'network_denied'
+              ? '실행 환경의 접속 차단'
+              : '연결 지연·실패'
+        }.`,
+    )
+    .join('');
+  const message = `LH 공급정보·일정 ${updated}건 반영 · 미제공 ${empty}건 · 실패 ${failed}건 · 미조회 ${unqueried}건 · 대상 ${candidates.length}건.${reasons} 실패·미제공 공고의 기존 값은 유지됩니다.`;
+  store.finishRun(run, failed || reasons ? 'failed' : 'success', updated, message);
   return { updated, empty, failed, unqueried, total: candidates.length, message };
 }
