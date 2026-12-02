@@ -41,9 +41,19 @@ export function assertPublicSnapshot(value: unknown): asserts value is Bootstrap
     'collecting',
     'connection',
     'quality',
+    'regionStats',
   ]);
   if (Object.keys(value).some((key) => !allowed.has(key)))
     throw new Error('공개 사본의 알 수 없는 최상위 항목');
+  if (
+    value.regionStats !== undefined &&
+    (!isRecord(value.regionStats) ||
+      !isRecord(value.regionStats.regions) ||
+      typeof value.regionStats.from !== 'string' ||
+      typeof value.regionStats.to !== 'string' ||
+      Object.values(value.regionStats.regions).some((region) => !isRecord(region)))
+  )
+    throw new Error('공개 사본의 시도별 통계 형식이 올바르지 않습니다.');
   const pastResults = value.pastResults === undefined ? [] : value.pastResults;
   if (
     !Array.isArray(pastResults) ||

@@ -6,6 +6,7 @@ import type {
   CollectionRun,
   CollectionMethod,
   CoverageUnit,
+  RegionStats,
 } from '@cheongyak-moa/contracts';
 import { COVERAGE_UNITS } from './coverage.js';
 import type { UnitSpec, UnitAttempt } from './coverage.js';
@@ -161,6 +162,18 @@ export class Store {
         )
         .all(id) as unknown as { version: number; createdAt: string; body: string }[]
     ).map((v) => ({ ...v, body: JSON.parse(v.body) }));
+  }
+  regionStats(): RegionStats | undefined {
+    const row = this.db.prepare("SELECT value FROM meta WHERE key='region-stats'").get() as
+      { value: string } | undefined;
+    return row ? (JSON.parse(row.value) as RegionStats) : undefined;
+  }
+  saveRegionStats(stats: RegionStats) {
+    this.db
+      .prepare(
+        "INSERT INTO meta(key,value) VALUES('region-stats',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+      )
+      .run(JSON.stringify(stats));
   }
   profile(): Profile {
     const r = this.db.prepare('SELECT body FROM profile WHERE id=1').get() as

@@ -9,6 +9,7 @@ import { collectAptResults } from './applyhome-results.js';
 import { myhomeKey } from './config.js';
 import { collectPrices } from './prices.js';
 import { collectLhDetails } from './lh-details.js';
+import { collectRegionStats } from './region-stats.js';
 import { refreshPolicy } from './refresh-policy.js';
 import { exportPublicSnapshot } from './snapshot-export.js';
 export function missingRefreshKeys(env: Environment) {
@@ -68,6 +69,16 @@ export async function refreshData(
   const aptResults = resultsConfigured ? await collectAptResults(store) : null;
   if (aptResults) console.log(aptResults.message);
   // LH 공급정보·상세 API는 별도 활용 승인이 필요한 보강 단계라 실패해도 사본 발행을 막지 않습니다.
+  // 시도별 청약 통계도 참고 지표라 실패하면 기존 통계를 유지하고 발행은 계속합니다.
+  let regionStats: Awaited<ReturnType<typeof collectRegionStats>> | null = null;
+  if ((env.REB_STATS_SERVICE_KEY || env.APPLYHOME_SERVICE_KEY)?.trim()) {
+    try {
+      regionStats = await collectRegionStats(store, { rawDir, env });
+      console.log(regionStats.message);
+    } catch {
+      console.log('시도별 청약 통계 단계가 중단되었습니다. 기존 통계를 유지합니다.');
+    }
+  }
   let lhDetails: Awaited<ReturnType<typeof collectLhDetails>> | null = null;
   if (env.LH_SERVICE_KEY?.trim()) {
     try {
@@ -110,6 +121,7 @@ export async function refreshData(
         units: coverage,
         aptResults,
         lhDetails,
+        regionStats,
         prices: prices
           ? {
               updated: prices.updated,
