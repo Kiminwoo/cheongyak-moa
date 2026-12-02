@@ -1,5 +1,11 @@
 import { isRecord } from '@cheongyak-moa/contracts';
-import type { HousingType, ImportFormat, Schedule, Notice } from '@cheongyak-moa/contracts';
+import type {
+  HousingType,
+  ImportFormat,
+  LhNoticeCodes,
+  Schedule,
+  Notice,
+} from '@cheongyak-moa/contracts';
 import { dateOnly, regionName } from '@cheongyak-moa/domain';
 
 export const HOME_BASE = 'https://api.odcloud.kr/api/ApplyhomeInfoDetailSvc/v1/';
@@ -171,6 +177,7 @@ export function normalizeLH(row: unknown): Notice {
     throw new Error('LH 주거용 공고 유형만 가져올 수 있습니다.');
   if (!category && !/주택|주거|임대|분양/.test(name))
     throw new Error('LH 주거용 공고 유형을 확인할 수 없습니다.');
+  const lhCodes = lhNoticeCodes(row, category);
   return {
     ...base,
     id: `lh:${externalId}`,
@@ -194,7 +201,20 @@ export function normalizeLH(row: unknown): Notice {
     publicationEnd: normalizedDate(row.CLSG_DT),
     sourceStatus: row.PAN_SS == null ? null : text(row.PAN_SS),
     cancelled: String(row.PAN_SS).includes('취소'),
+    ...(lhCodes ? { lhCodes } : {}),
   };
+}
+const LH_CODE = /^\d{2,3}$/;
+/** 공급정보·상세 API 호출 코드입니다. 형식이 다르면 상세 조회만 건너뜁니다. */
+function lhNoticeCodes(row: Record<string, unknown>, category: string): LhNoticeCodes | null {
+  const code = (value: unknown) => {
+    const raw = typeof value === 'string' || typeof value === 'number' ? String(value).trim() : '';
+    return LH_CODE.test(raw) ? raw : null;
+  };
+  const supplyInfoType = code(row.SPL_INF_TP_CD);
+  const channel = code(row.CCR_CNNT_SYS_DS_CD);
+  if (!category || !supplyInfoType || !channel) return null;
+  return { upperType: category, type: code(row.AIS_TP_CD), supplyInfoType, channel };
 }
 export function lhRows(payload: unknown): Record<string, unknown>[] {
   const entries = Array.isArray(payload) ? payload : [payload];
@@ -212,4 +232,15 @@ export function lhRows(payload: unknown): Record<string, unknown>[] {
   if (!found) throw new Error('LH API 응답 형식이 예상과 다릅니다.');
   if (!found.dsList.every(isRecord)) throw new Error('LH 공고 항목이 잘못되었습니다.');
   return found.dsList;
+}
+/** LH 목록 재수집이 상세 API로 채운 일정을 지우지 않도록 그대로 넘깁니다. */
+export function keptLhDetail(existing: Notice): Partial<Notice> {
+  if (existing.provenance?.supplementedBy !== 'lh-detail') return {};
+  return {
+    schedules: existing.schedules,
+    starts: existing.starts,
+    deadline: existing.deadline,
+    winnerDate: existing.winnerDate,
+    provenance: existing.provenance,
+  };
 }

@@ -150,7 +150,8 @@ async function collectMyhomeFeed(
       );
       for (const [panId, supplement] of supplements) {
         const target = lhNotices.get(panId);
-        if (!target) continue;
+        // LH 상세 API로 받은 원 출처 일정이 있으면 마이홈 행으로 덮지 않습니다.
+        if (!target || target.provenance?.supplementedBy === 'lh-detail') continue;
         const { updatedAt, lastSeenAt, favorite, version, ...body } = target;
         const next = applySupplement(body, supplement);
         supplemented += Number(store.writeNotice({ ...next, quality: inspectNotice(next) }));
