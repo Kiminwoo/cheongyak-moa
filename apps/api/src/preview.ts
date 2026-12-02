@@ -124,8 +124,7 @@ export function previewData(db: DatabaseSync, today = koreaToday()): BootstrapDa
   const notices = matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage));
   const pastResults = pastAptResults(matched, today);
   const stats = db.prepare("SELECT value FROM meta WHERE key='region-stats'").get() as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return {
     ...(stats ? { regionStats: JSON.parse(stats.value) as RegionStats } : {}),
     readOnly: true,
