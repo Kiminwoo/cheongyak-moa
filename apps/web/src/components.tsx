@@ -6,6 +6,7 @@ import type {
   Profile,
   MatchedNotice,
   RequestFn,
+  RegionStats as RegionStatsData,
 } from '@cheongyak-moa/contracts';
 import type { ReactNode, RefObject, FormEvent } from 'react';
 import type { CalendarCell } from './lib.js';
@@ -38,6 +39,7 @@ import NoticeDataQuality from './NoticeDataQuality.js';
 import PreferenceDetails, { preferenceLabels } from './PreferenceDetails.js';
 import NoticeResults from './NoticeResults.js';
 import SupplyPrices, { supplyPriceText } from './SupplyPrices.js';
+import RegionStats from './RegionStats.js';
 import {
   matchLabels,
   typeLabels,
@@ -1019,7 +1021,12 @@ export function NoticeDetail({
   offline,
   requestFn,
   readOnly,
-}: NoticeActions & { onClose: () => void; requestFn: RequestFn }) {
+  regionStats,
+}: NoticeActions & {
+  onClose: () => void;
+  requestFn: RequestFn;
+  regionStats?: RegionStatsData;
+}) {
   const [versions, setVersions] = useState<{ version: number; createdAt: string }[] | null>(null),
     [error, setError] = useState('');
   useEffect(() => {
@@ -1081,6 +1088,7 @@ export function NoticeDetail({
       <NoticeDataQuality notice={n} />
       <SupplyPrices notice={n} />
       {n.aptResults && <NoticeResults results={n.aptResults} />}
+      <RegionStats stats={regionStats} region={n.region} />
       <PreferenceDetails assessment={m.preference} />
       <section className="detail-section">
         <h3>{matchLabels[m.status]}</h3>

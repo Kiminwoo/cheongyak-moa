@@ -201,7 +201,9 @@ export function createApp({
         const notices = matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage));
         const pastResults = pastAptResults(matched, today);
         const info = connection();
+        const regionStats = store.regionStats();
         return send(200, {
+          ...(regionStats ? { regionStats } : {}),
           profile,
           notices,
           ...(pastResults.length ? { pastResults } : {}),

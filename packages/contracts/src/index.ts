@@ -241,7 +241,37 @@ export interface DataRefreshStatus {
   updatedAt: string;
   details?: string[];
 }
+/** 청약홈 공공데이터(한국부동산원)의 시도별 참고 통계입니다. 개별 공고 자격·당첨 가능성이 아닙니다. */
+export interface RegionScoreStat {
+  /** 청약지역 구분 원문(예: 해당지역·기타지역). */
+  area: string;
+  average: number | null;
+  median: number | null;
+  max: number | null;
+  min: number | null;
+}
+export interface RegionStat {
+  /** 신청자·당첨자 합계 기간(모집공고 연월). */
+  applicants: number | null;
+  winners: number | null;
+  scores: { month: string; rows: RegionScoreStat[] } | null;
+  /** 원/㎡(공급면적 기준) 평균 분양가. */
+  pricePerSquareMeter: {
+    period: string;
+    upTo60: number | null;
+    from60To85: number | null;
+    over85: number | null;
+  } | null;
+}
+export interface RegionStats {
+  checkedAt: string;
+  /** 신청자·당첨자 합계 기간입니다. */
+  from: string;
+  to: string;
+  regions: Record<string, RegionStat>;
+}
 export interface BootstrapData {
+  regionStats?: RegionStats;
   coverage?: CoverageUnit[];
   readOnly?: boolean;
   snapshotAt?: string;

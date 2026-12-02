@@ -18,6 +18,8 @@ if (!token || missing.length) {
     const publisher = snapshotPublisher(token);
     const { sha, snapshot } = await publisher.load();
     store = new Store(join(root, 'housing.sqlite'), { seed: false });
+    // 통계 갱신이 실패해도 직전 사본의 시도별 통계를 이어서 발행합니다.
+    if (snapshot.regionStats) store.saveRegionStats(snapshot.regionStats);
     store.upsertBatch(
       [...snapshot.notices, ...(snapshot.pastResults ?? [])].map(
         ({ favorite, version, updatedAt, lastSeenAt, match, ...notice }) => notice,

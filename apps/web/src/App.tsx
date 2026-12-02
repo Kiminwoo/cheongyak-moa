@@ -665,6 +665,7 @@ export default function App({
             pending={pending.has(detail.id)}
             offline={offline || readOnly || !!archived}
             requestFn={requestFn}
+            regionStats={data?.regionStats}
           />
         </Modal>
       )}

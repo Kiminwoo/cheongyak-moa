@@ -3,6 +3,7 @@ import { Store } from '../core/store.js';
 import { collect } from '../core/collectors.js';
 import { collectPrices } from '../core/prices.js';
 import { collectLhDetails } from '../core/lh-details.js';
+import { collectRegionStats } from '../core/region-stats.js';
 import { collectLocal } from '../core/local-collectors.js';
 import { collectBoards } from '../core/board-collectors.js';
 const onlyFailed = process.argv.includes('--retry-failed');
@@ -56,6 +57,11 @@ try {
     // 별도 활용 승인이 필요한 보강 단계라 실패해도 종료 코드를 바꾸지 않습니다.
     console.log(details.message);
   }
+  if (
+    !onlyFailed &&
+    (process.env.REB_STATS_SERVICE_KEY || process.env.APPLYHOME_SERVICE_KEY)?.trim()
+  )
+    console.log((await collectRegionStats(store, { rawDir: paths.raw })).message);
   const coverage = store.coverage();
   console.log(
     `수집 범위 점검 · 성공 ${coverage.filter((unit) => unit.status === 'success').length} · 실패 ${coverage.filter((unit) => unit.status === 'failed').length} · 미실행 ${coverage.filter((unit) => unit.status === 'not-run').length} · 미연동 ${coverage.filter((unit) => unit.status === 'planned').length} · 전국 전체 수집을 보장하지 않습니다.`,

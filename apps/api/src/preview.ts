@@ -1,7 +1,7 @@
 import { createPreviewHandler, previewHash } from './preview-http.js';
 import { createServer } from 'node:http';
 import { DatabaseSync } from 'node:sqlite';
-import type { BootstrapData, Notice, MatchedNotice } from '@cheongyak-moa/contracts';
+import type { BootstrapData, Notice, MatchedNotice, RegionStats } from '@cheongyak-moa/contracts';
 import { matchNotice, koreaToday, REGIONS } from '@cheongyak-moa/domain';
 import { summarizeQuality } from './core/data-quality.js';
 import { pastAptResults } from './core/applyhome-results.js';
@@ -123,7 +123,11 @@ export function previewData(db: DatabaseSync, today = koreaToday()): BootstrapDa
   }
   const notices = matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage));
   const pastResults = pastAptResults(matched, today);
+  const stats = db.prepare("SELECT value FROM meta WHERE key='region-stats'").get() as
+    | { value: string }
+    | undefined;
   return {
+    ...(stats ? { regionStats: JSON.parse(stats.value) as RegionStats } : {}),
     readOnly: true,
     profile: {},
     notices,
