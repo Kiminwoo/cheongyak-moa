@@ -262,6 +262,7 @@ export async function collect(
               ? { pricing: existing.pricing, priceBasis: existing.priceBasis }
               : {}),
             ...(existing.aptResults ? { aptResults: existing.aptResults } : {}),
+            ...(existing.marketTrades ? { marketTrades: existing.marketTrades } : {}),
             ...keptSupplement(existing),
             ...keptLhDetail(existing),
           };

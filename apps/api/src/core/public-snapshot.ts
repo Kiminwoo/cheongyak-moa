@@ -125,6 +125,7 @@ export function assertPublicSnapshot(value: unknown): asserts value is Bootstrap
       'version',
       'match',
       'aptResults',
+      'marketTrades',
     ]);
     if (Object.keys(notice).some((key) => !fields.has(key)))
       throw new Error('알 수 없는 공고 사본 항목');

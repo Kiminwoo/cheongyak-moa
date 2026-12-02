@@ -10,6 +10,7 @@ import { collectLocal } from './local-collectors.js';
 import { collectPrices } from './prices.js';
 import { collectLhDetails } from './lh-details.js';
 import { collectRegionStats } from './region-stats.js';
+import { collectMarketTrades } from './market-trades.js';
 import type { Store } from './store.js';
 
 export async function publishFromLocalApp(root: string, env: Environment) {
@@ -102,6 +103,12 @@ export async function refreshLocalData(
       // 참고 지표라 실패해도 전체 갱신을 미완료로 표시하지 않습니다.
       const result = await collectRegionStats(store, request);
       if (!result.updated) details.push(result.message);
+    });
+  if ((env.MOLIT_SERVICE_KEY || env.APPLYHOME_SERVICE_KEY)?.trim())
+    await run('시군구 실거래 참고값 조회', async () => {
+      // 참고 지표라 실패해도 전체 갱신을 미완료로 표시하지 않습니다.
+      const result = await collectMarketTrades(store, request);
+      if (result.failed) details.push(result.message);
     });
   if (env.APPLYHOME_RESULTS_SERVICE_KEY?.trim())
     await run('APT 경쟁률·가점·특별공급 결과 조회', async () => {

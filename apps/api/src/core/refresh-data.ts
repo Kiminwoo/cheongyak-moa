@@ -10,6 +10,7 @@ import { myhomeKey } from './config.js';
 import { collectPrices } from './prices.js';
 import { collectLhDetails } from './lh-details.js';
 import { collectRegionStats } from './region-stats.js';
+import { collectMarketTrades } from './market-trades.js';
 import { refreshPolicy } from './refresh-policy.js';
 import { exportPublicSnapshot } from './snapshot-export.js';
 export function missingRefreshKeys(env: Environment) {
@@ -79,6 +80,16 @@ export async function refreshData(
       console.log('시도별 청약 통계 단계가 중단되었습니다. 기존 통계를 유지합니다.');
     }
   }
+  // 시군구 실거래 요약도 참고 지표라 실패하면 기존 값을 유지하고 발행은 계속합니다.
+  let marketTrades: Awaited<ReturnType<typeof collectMarketTrades>> | null = null;
+  if ((env.MOLIT_SERVICE_KEY || env.APPLYHOME_SERVICE_KEY)?.trim()) {
+    try {
+      marketTrades = await collectMarketTrades(store, { rawDir, env });
+      console.log(marketTrades.message);
+    } catch {
+      console.log('시군구 실거래 참고값 단계가 중단되었습니다. 기존 값을 유지합니다.');
+    }
+  }
   let lhDetails: Awaited<ReturnType<typeof collectLhDetails>> | null = null;
   if (env.LH_SERVICE_KEY?.trim()) {
     try {
@@ -122,6 +133,7 @@ export async function refreshData(
         aptResults,
         lhDetails,
         regionStats,
+        marketTrades,
         prices: prices
           ? {
               updated: prices.updated,

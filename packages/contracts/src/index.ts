@@ -78,6 +78,8 @@ export interface Notice {
   };
   // LH 공급정보·상세 API 호출에 필요한 목록 응답 코드입니다. 공개 사본에는 포함하지 않습니다.
   lhCodes?: LhNoticeCodes;
+  /** 공고 시군구의 최근 아파트 매매 실거래 참고 지표입니다. */
+  marketTrades?: MarketTrades;
   id: string;
   sourceId: string;
   externalId: string;
@@ -116,6 +118,24 @@ export interface Notice {
     // 원 출처 목록에 없는 일정을 마이홈 행 또는 LH 상세 API로 채운 공고입니다.
     supplementedBy?: 'myhome' | 'lh-detail';
   };
+}
+export interface MarketTradeBand {
+  count: number;
+  /** 전용면적 ㎡당 매매가(원)의 중앙값입니다. */
+  medianPerSquareMeterWon: number | null;
+  medianPriceWon: number | null;
+}
+export interface MarketTrades {
+  /** 조회한 시군구 표시 이름(예: 수원시 장안구, 수원시 전체). */
+  area: string;
+  codes: string[];
+  /** 계약 연월 범위입니다. */
+  from: string;
+  to: string;
+  all: MarketTradeBand;
+  upTo60: MarketTradeBand;
+  from60To85: MarketTradeBand;
+  over85: MarketTradeBand;
 }
 export interface LhNoticeCodes {
   upperType: string;

@@ -40,6 +40,7 @@ import PreferenceDetails, { preferenceLabels } from './PreferenceDetails.js';
 import NoticeResults from './NoticeResults.js';
 import SupplyPrices, { supplyPriceText } from './SupplyPrices.js';
 import RegionStats from './RegionStats.js';
+import MarketTrades from './MarketTrades.js';
 import {
   matchLabels,
   typeLabels,
@@ -1088,6 +1089,7 @@ export function NoticeDetail({
       <NoticeDataQuality notice={n} />
       <SupplyPrices notice={n} />
       {n.aptResults && <NoticeResults results={n.aptResults} />}
+      <MarketTrades trades={n.marketTrades} />
       <RegionStats stats={regionStats} region={n.region} />
       <PreferenceDetails assessment={m.preference} />
       <section className="detail-section">
