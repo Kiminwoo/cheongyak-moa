@@ -73,9 +73,11 @@ export interface Notice {
   withdrawnFromProvider?: boolean;
   pricing?: {
     operation: string;
-    basis: 'model-maximum' | 'rental-model-supply';
+    basis: 'model-maximum' | 'rental-model-supply' | 'lh-supply';
     models: SupplyPrice[];
   };
+  // LH 공급정보·상세 API 호출에 필요한 목록 응답 코드입니다. 공개 사본에는 포함하지 않습니다.
+  lhCodes?: LhNoticeCodes;
   id: string;
   sourceId: string;
   externalId: string;
@@ -111,9 +113,26 @@ export interface Notice {
   provenance?: {
     method: CollectionMethod;
     reviewStatus: 'unverified';
-    // 원 출처 목록에 없는 일정·금액을 마이홈 행으로 채운 공고입니다.
-    supplementedBy?: 'myhome';
+    // 원 출처 목록에 없는 일정을 마이홈 행 또는 LH 상세 API로 채운 공고입니다.
+    supplementedBy?: 'myhome' | 'lh-detail';
   };
+}
+export interface LhNoticeCodes {
+  upperType: string;
+  type: string | null;
+  supplyInfoType: string;
+  channel: string;
+}
+export interface LhSupplyTerms {
+  /** LH 응답의 공급정보 묶음 번호(dsList01=1 …). 묶음의 의미는 공고 원문에서 확인합니다. */
+  group: number;
+  complex: string | null;
+  exclusiveArea: string | null;
+  totalUnits: number | null;
+  averagePriceWon: number | null;
+  depositWon: number | null;
+  monthlyWon: number | null;
+  initialInstallmentWon: number | null;
 }
 export interface SupplyPrice {
   model: string;
@@ -130,6 +149,7 @@ export interface SupplyPrice {
     seniorUnits: number | null;
     applicationFeeWon: number | null;
   };
+  lh?: LhSupplyTerms;
 }
 export interface StoredNotice extends Notice {
   updatedAt: string;
@@ -302,4 +322,36 @@ export function errorMessage(error: unknown, fallback = '요청을 처리하지 
 }
 export function errorCode(error: unknown): string {
   return isRecord(error) && typeof error.code === 'string' ? error.code : '';
+}
+export interface RentalTerms {
+  depositWon: number | null;
+  monthlyWon: number | null;
+  /** 'lh-supply'이면 LH 주택형별 임대조건 중 각각의 최저값입니다. */
+  basis: 'lh-supply' | 'notice';
+}
+
+function lowest(values: (number | null | undefined)[]): number | null {
+  const present = values.filter((value): value is number => value != null && value > 0);
+  return present.length ? Math.min(...present) : null;
+}
+
+/** LH 주택형별 임대조건이 있으면 그 최저 보증금·최저 월임대료를, 없으면 공고 값을 씁니다. */
+export function rentalTerms(notice: Notice): RentalTerms {
+  if (notice.pricing?.basis === 'lh-supply') {
+    const models = notice.pricing.models;
+    const depositWon = lowest(models.map((model) => model.lh?.depositWon));
+    const monthlyWon = lowest(models.map((model) => model.lh?.monthlyWon));
+    if (depositWon != null || monthlyWon != null)
+      return { depositWon, monthlyWon, basis: 'lh-supply' };
+  }
+  return { depositWon: notice.depositWon, monthlyWon: notice.monthlyWon, basis: 'notice' };
+}
+
+/** 주택형별 분양 금액: 청약홈은 최고금액, LH는 평균분양가격입니다. */
+export function modelSaleAmounts(notice: Notice): number[] {
+  return (notice.pricing?.models ?? [])
+    .map((model) =>
+      notice.pricing?.basis === 'lh-supply' ? model.lh?.averagePriceWon : model.maximumWon,
+    )
+    .filter((amount): amount is number => amount != null && amount > 0);
 }

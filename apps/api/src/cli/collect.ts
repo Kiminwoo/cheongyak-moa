@@ -2,6 +2,7 @@ import { projectRoot as findProjectRoot, dataPaths } from '../paths.js';
 import { Store } from '../core/store.js';
 import { collect } from '../core/collectors.js';
 import { collectPrices } from '../core/prices.js';
+import { collectLhDetails } from '../core/lh-details.js';
 import { collectLocal } from '../core/local-collectors.js';
 import { collectBoards } from '../core/board-collectors.js';
 const onlyFailed = process.argv.includes('--retry-failed');
@@ -45,6 +46,15 @@ try {
     const prices = await collectPrices(store, { rawDir: paths.raw });
     console.log(prices.message);
     if (prices.failed) process.exitCode = 1;
+  }
+  if (
+    !onlyFailed &&
+    results.some((r) => r.source === 'lh' && (r.status === 'success' || r.count > 0))
+  ) {
+    console.log('LH 공고별 공급정보·접수 일정 조회를 시작합니다.');
+    const details = await collectLhDetails(store, { rawDir: paths.raw });
+    // 별도 활용 승인이 필요한 보강 단계라 실패해도 종료 코드를 바꾸지 않습니다.
+    console.log(details.message);
   }
   const coverage = store.coverage();
   console.log(

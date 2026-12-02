@@ -8,6 +8,7 @@ import { collectBoards } from './board-collectors.js';
 import { collectAptResults } from './applyhome-results.js';
 import { myhomeKey } from './config.js';
 import { collectPrices } from './prices.js';
+import { collectLhDetails } from './lh-details.js';
 import { refreshPolicy } from './refresh-policy.js';
 import { exportPublicSnapshot } from './snapshot-export.js';
 export function missingRefreshKeys(env: Environment) {
@@ -37,7 +38,9 @@ export async function refreshData(
 ) {
   const startedAt = new Date().toISOString();
   const resultsConfigured = Boolean(env.APPLYHOME_RESULTS_SERVICE_KEY?.trim());
-  console.log('전체 API 수집 → 게시판 점검 → 가격 보강 → 검증 → 공개 사본 갱신을 시작합니다.');
+  console.log(
+    '전체 API 수집 → 게시판 점검 → 가격·LH 상세 보강 → 검증 → 공개 사본 갱신을 시작합니다.',
+  );
   for (const result of await collect(store, {
     rawDir,
     env,
@@ -64,6 +67,16 @@ export async function refreshData(
   }
   const aptResults = resultsConfigured ? await collectAptResults(store) : null;
   if (aptResults) console.log(aptResults.message);
+  // LH 공급정보·상세 API는 별도 활용 승인이 필요한 보강 단계라 실패해도 사본 발행을 막지 않습니다.
+  let lhDetails: Awaited<ReturnType<typeof collectLhDetails>> | null = null;
+  if (env.LH_SERVICE_KEY?.trim()) {
+    try {
+      lhDetails = await collectLhDetails(store, { rawDir, env });
+      console.log(lhDetails.message);
+    } catch {
+      console.log('LH 공급정보·일정 보강 단계가 중단되었습니다. 기존 값을 유지합니다.');
+    }
+  }
   const coverage = store.coverage();
   const policy = refreshPolicy(coverage, startedAt, prices?.failed ?? 0);
   let snapshotAt: string | null = null;
@@ -96,6 +109,7 @@ export async function refreshData(
         snapshotAt,
         units: coverage,
         aptResults,
+        lhDetails,
         prices: prices
           ? {
               updated: prices.updated,

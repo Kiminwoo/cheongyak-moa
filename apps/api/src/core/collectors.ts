@@ -4,7 +4,13 @@ import type { Environment, Notice, CollectionResult, FetchJSON } from '@cheongya
 import type { Store } from './store.js';
 import { createHash } from 'node:crypto';
 import { koreaToday, isActiveNotice } from '@cheongyak-moa/domain';
-import { HOME_BASE, HOME_OPERATIONS, IMPORT_FORMATS, lhRows } from './normalization.js';
+import {
+  HOME_BASE,
+  HOME_OPERATIONS,
+  IMPORT_FORMATS,
+  keptLhDetail,
+  lhRows,
+} from './normalization.js';
 import { collectionConfig } from './config.js';
 import { preparePayload, saveRaw } from './ingestion.js';
 import { inspectNotice } from './data-quality.js';
@@ -257,6 +263,7 @@ export async function collect(
               : {}),
             ...(existing.aptResults ? { aptResults: existing.aptResults } : {}),
             ...keptSupplement(existing),
+            ...keptLhDetail(existing),
           };
           return { ...preserved, quality: inspectNotice(preserved) };
         });

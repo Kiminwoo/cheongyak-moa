@@ -1,4 +1,5 @@
 import type { Notice, QualityIssue, QualitySummary } from '@cheongyak-moa/contracts';
+import { modelSaleAmounts, rentalTerms } from '@cheongyak-moa/contracts';
 import { dateOnly } from '@cheongyak-moa/domain';
 
 export function inspectNotice(notice: Notice): QualityIssue[] {
@@ -29,9 +30,11 @@ export function inspectNotice(notice: Notice): QualityIssue[] {
 }
 
 function missingPrice(notice: Notice): boolean {
-  return notice.type === 'rental'
-    ? notice.depositWon == null && notice.monthlyWon == null
-    : notice.priceWon == null && !notice.pricing?.models.some((model) => model.maximumWon != null);
+  if (notice.type === 'rental') {
+    const terms = rentalTerms(notice);
+    return terms.depositWon == null && terms.monthlyWon == null;
+  }
+  return notice.priceWon == null && !modelSaleAmounts(notice).length;
 }
 
 export function summarizeQuality(notices: Notice[]): QualitySummary {

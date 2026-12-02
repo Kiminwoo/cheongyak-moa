@@ -1,4 +1,4 @@
-import { errorMessage } from '@cheongyak-moa/contracts';
+import { errorMessage, rentalTerms } from '@cheongyak-moa/contracts';
 import type {
   View,
   Filters,
@@ -534,6 +534,7 @@ export function NoticeCard({
         ? 'ineligible'
         : '';
   const chip = statusChip(n, today);
+  const terms = rentalTerms(n);
   // 조건을 아직 입력하지 않았으면 모든 카드에 같은 큰 안내 상자 대신 한 줄만 보여줍니다.
   const unset = m.preference.state === 'unset' && (m.status === 'review' || m.status === 'missing');
   return (
@@ -584,17 +585,24 @@ export function NoticeCard({
       <div className="price-row">
         {n.type === 'rental' ? (
           <>
-            <span className="price-label">보증금</span>
-            <strong className={`price-main ${n.depositWon == null ? 'unknown' : ''}`}>
-              {money(n.depositWon)}
+            <span className="price-label">
+              {terms.basis === 'lh-supply' ? '최저 보증금' : '보증금'}
+            </span>
+            <strong className={`price-main ${terms.depositWon == null ? 'unknown' : ''}`}>
+              {money(terms.depositWon)}
             </strong>
-            <span className="price-extra">/ 월 {money(n.monthlyWon)}</span>
+            <span className="price-extra">
+              / 월 {terms.basis === 'lh-supply' ? '최저 ' : ''}
+              {money(terms.monthlyWon)}
+            </span>
           </>
         ) : (
           <>
             <span className="price-label">
               {n.pricing?.models.length
-                ? '주택형별 최고금액'
+                ? n.pricing.basis === 'lh-supply'
+                  ? '주택형별 평균분양가'
+                  : '주택형별 최고금액'
                 : n.isDemo
                   ? '예시 가격'
                   : '공급 가격'}

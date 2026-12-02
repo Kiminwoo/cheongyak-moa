@@ -8,6 +8,7 @@ import type { BoardFetch } from './board-http.js';
 import { collect } from './collectors.js';
 import { collectLocal } from './local-collectors.js';
 import { collectPrices } from './prices.js';
+import { collectLhDetails } from './lh-details.js';
 import type { Store } from './store.js';
 
 export async function publishFromLocalApp(root: string, env: Environment) {
@@ -58,6 +59,7 @@ export async function refreshLocalData(
   }
 
   let applyhomeReady = false;
+  let lhReady = false;
   await run('청약홈·LH 공고 조회', async () => {
     const results = await collect(store, {
       ...request,
@@ -68,6 +70,9 @@ export async function refreshLocalData(
     applyhomeReady = results.some(
       (result) =>
         result.source === 'applyhome' && (result.status === 'success' || result.count > 0),
+    );
+    lhReady = results.some(
+      (result) => result.source === 'lh' && (result.status === 'success' || result.count > 0),
     );
   });
   await run('마이홈 공공주택 공고 조회', async () => {
@@ -84,6 +89,12 @@ export async function refreshLocalData(
       const result = await collectPrices(store, request);
       incomplete ||= result.failed > 0;
       details.push(result.message);
+    });
+  if (lhReady)
+    await run('LH 공급정보·접수 일정 조회', async () => {
+      // 별도 활용 승인이 필요한 보강 단계라 실패해도 전체 갱신을 미완료로 표시하지 않습니다.
+      const result = await collectLhDetails(store, request);
+      if (result.failed) details.push(result.message);
     });
   if (env.APPLYHOME_RESULTS_SERVICE_KEY?.trim())
     await run('APT 경쟁률·가점·특별공급 결과 조회', async () => {
