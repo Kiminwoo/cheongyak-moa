@@ -1784,3 +1784,75 @@ dialog::backdrop {
     animation: none;
   }
 }
+
+/* 디자인 다듬기: 큰 배치는 유지하고 정보 우선순위·가독성·포커스를 보완합니다. */
+.status-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: -0.2px;
+}
+.status-chip.urgent {
+  color: #a23f22;
+  background: #fbebe4;
+}
+.status-chip.open {
+  color: var(--green);
+  background: #e4f0e7;
+}
+.status-chip.upcoming {
+  color: #7a6224;
+  background: #f6efd9;
+}
+.status-chip.unknown {
+  color: #6f776f;
+  background: #eff1ec;
+}
+.match-hint {
+  margin: 14px 0 0;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: #f7f5ee;
+  color: #8a7a55;
+  font-size: 11px;
+  line-height: 1.5;
+}
+.price-main,
+.stat strong,
+.today,
+.card-bottom span {
+  font-variant-numeric: tabular-nums;
+}
+.card:focus-within {
+  border-color: #9db58f;
+  box-shadow: 0 0 0 3px #185c4614;
+}
+.account-card h1 {
+  margin-bottom: 0.35rem;
+}
+.account-subtitle {
+  margin: 0 0 1.4rem;
+  color: var(--muted);
+  font-size: 13px;
+}
+/* 같은 줄 카드의 아래 정보 줄을 맞추고, 확인되지 않은 금액은 가격처럼 보이지 않게 합니다. */
+.card {
+  display: flex;
+  flex-direction: column;
+}
+.card .card-bottom {
+  margin-top: auto;
+}
+/* margin-top:auto가 기존 15px 간격을 없애지 않도록 위 블록에 간격을 둡니다. */
+.card > .match-hint,
+.card > .match-box {
+  margin-bottom: 15px;
+}
+.price-main.unknown {
+  font-size: 13px;
+  font-weight: 600;
+  color: #9aa194;
+  letter-spacing: 0;
+}

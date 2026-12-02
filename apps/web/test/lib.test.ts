@@ -7,7 +7,7 @@ import {
   calendarCells,
   shiftMonth,
   calendarFile,
-  deadlineText,
+  statusChip,
 } from '../src/lib.js';
 import { demoNotices } from '../../api/src/core/demo.js';
 import { matchNotice } from '@cheongyak-moa/domain';
@@ -40,7 +40,6 @@ test('미확인 마감일은 임박순 정렬 뒤에 남는다', () => {
   const missing = { ...notices[0], id: 'missing', deadline: null };
   const list = selectNotices([...notices, missing], { ...defaultFilters, sort: 'deadline' }, 'all');
   assert.equal(list.at(-1).id, 'missing');
-  assert.equal(deadlineText(missing, today), '접수일 원문 확인');
 });
 
 test('접수 중 필터는 예정·마감·취소·미확인 일정을 제외한다', () => {
@@ -95,4 +94,33 @@ test('일정 내보내기는 종료일 다음 날과 가상 표시를 포함한�
   assert.match(ics, /\[가상 예시\]/);
   assert.match(ics, /DTSTAMP:20261108T000000Z/);
   assert.throws(() => calendarFile({ ...notices[0], deadline: null }));
+});
+
+test('카드 상태 칩은 마감 임박·접수 중·예정·미확인을 구분한다', () => {
+  const at = (stage, starts, deadline) => ({
+    ...notices[0],
+    starts,
+    deadline,
+    match: { ...notices[0].match, stage },
+  });
+  assert.deepEqual(statusChip(at('open', '2026-11-01', '2026-11-08'), today), {
+    label: '오늘 마감',
+    tone: 'urgent',
+  });
+  assert.deepEqual(statusChip(at('open', '2026-11-01', '2026-11-11'), today), {
+    label: '마감 D-3',
+    tone: 'urgent',
+  });
+  assert.deepEqual(statusChip(at('open', '2026-11-01', '2026-11-20'), today), {
+    label: '접수 중 · D-12',
+    tone: 'open',
+  });
+  assert.deepEqual(statusChip(at('upcoming', '2026-11-10', '2026-11-20'), today), {
+    label: '접수 예정 · 2일 후',
+    tone: 'upcoming',
+  });
+  assert.deepEqual(statusChip(at('unknown', null, null), today), {
+    label: '일정 원문 확인',
+    tone: 'unknown',
+  });
 });

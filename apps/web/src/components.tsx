@@ -45,8 +45,7 @@ import {
   money,
   shortDate,
   dateTime,
-  daysTo,
-  deadlineText,
+  statusChip,
   calendarCells,
   shiftMonth,
   downloadCalendar,
@@ -104,7 +103,8 @@ export function Header({
           )}
           {onInstall && (
             <button className="install-button" onClick={onInstall}>
-              {installed ? '앱 사용 안내' : '앱 설치 안내'} <span aria-hidden="true">↧</span>
+              <span className="action-text">{installed ? '앱 사용 안내' : '앱 설치 안내'}</span>{' '}
+              <span aria-hidden="true">↧</span>
             </button>
           )}
           <button
@@ -288,7 +288,10 @@ export function Sidebar({
               ⌁
             </span>
           </div>
-          <div id="profile-summary">
+          <div
+            id="profile-summary"
+            className={Object.keys(profile).length ? undefined : 'empty-profile'}
+          >
             <div className="summary-items">
               {entries.map(([label, value]) => (
                 <div className="summary-item" key={label}>
@@ -463,7 +466,7 @@ export function ListingTools({
             type="search"
             value={filters.search}
             onChange={(e) => onFilter('search', e.target.value)}
-            placeholder="지역, 단지명, 공급유형으로 검색"
+            placeholder="지역·단지명·유형 검색"
             aria-label="공고 검색"
           />
           <kbd>/</kbd>
@@ -530,10 +533,13 @@ export function NoticeCard({
       : m.status === 'ineligible'
         ? 'ineligible'
         : '';
-  const remaining = daysTo(n.deadline, today);
+  const chip = statusChip(n, today);
+  // 조건을 아직 입력하지 않았으면 모든 카드에 같은 큰 안내 상자 대신 한 줄만 보여줍니다.
+  const unset = m.preference.state === 'unset' && (m.status === 'review' || m.status === 'missing');
   return (
     <article className="card">
       <div className="card-top">
+        <span className={`status-chip ${chip.tone}`}>{chip.label}</span>
         <span
           className={`badge ${n.type === 'rental' ? 'green' : n.type === 'officetel' ? 'blue' : 'amber'}`}
         >
@@ -579,7 +585,9 @@ export function NoticeCard({
         {n.type === 'rental' ? (
           <>
             <span className="price-label">보증금</span>
-            <strong className="price-main">{money(n.depositWon)}</strong>
+            <strong className={`price-main ${n.depositWon == null ? 'unknown' : ''}`}>
+              {money(n.depositWon)}
+            </strong>
             <span className="price-extra">/ 월 {money(n.monthlyWon)}</span>
           </>
         ) : (
@@ -591,30 +599,35 @@ export function NoticeCard({
                   ? '예시 가격'
                   : '공급 가격'}
             </span>
-            <strong className="price-main">{supplyPriceText(n)}</strong>
+            <strong className={`price-main ${supplyPriceText(n) === money(null) ? 'unknown' : ''}`}>
+              {supplyPriceText(n)}
+            </strong>
           </>
         )}
       </div>
-      <p className={`preference-summary ${m.preference.state}`}>
-        {preferenceLabels[m.preference.state]}
-      </p>
-      <div className={`match-box ${cls}`}>
-        <div className="match-title">
-          <span aria-hidden="true">
-            {m.status === 'demo-match' ? '✓' : m.status === 'ineligible' ? '!' : '◇'}
-          </span>
-          {matchLabels[m.status]}
-        </div>
-        <p>{reason}</p>
-      </div>
+      {unset ? (
+        <p className="match-hint">
+          <span aria-hidden="true">◇</span> {matchLabels[m.status]} · 선호 조건을 설정해 주세요
+        </p>
+      ) : (
+        <>
+          <p className={`preference-summary ${m.preference.state}`}>
+            {preferenceLabels[m.preference.state]}
+          </p>
+          <div className={`match-box ${cls}`}>
+            <div className="match-title">
+              <span aria-hidden="true">
+                {m.status === 'demo-match' ? '✓' : m.status === 'ineligible' ? '!' : '◇'}
+              </span>
+              {matchLabels[m.status]}
+            </div>
+            <p>{reason}</p>
+          </div>
+        </>
+      )}
       <div className="card-bottom">
         <span>
-          {shortDate(n.starts)} — {shortDate(n.deadline)}{' '}
-          <strong
-            className={remaining !== null && remaining >= 0 && remaining <= 3 ? 'urgent' : ''}
-          >
-            {deadlineText(n, today)}
-          </strong>
+          접수 {shortDate(n.starts)} — {shortDate(n.deadline)}
         </span>
         <button onClick={() => onDetail(n.id)}>
           자세히 <span aria-hidden="true">↗</span>

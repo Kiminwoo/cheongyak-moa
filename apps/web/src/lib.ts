@@ -115,11 +115,23 @@ export const daysTo = (date: string | null, today: string) =>
   date
     ? Math.round((Date.parse(`${date}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86400000)
     : null;
-export function deadlineText(n: MatchedNotice, today: string) {
-  if (n.match.stage === 'cancelled') return '취소 공고';
-  if (n.match.stage === 'closed') return '접수 마감';
-  const days = daysTo(n.deadline, today);
-  return days === null ? '접수일 원문 확인' : days === 0 ? '오늘 마감 · 시간 확인' : `D-${days}`;
+/** 카드 맨 위에 보여줄 접수 상태. 마감 3일 이내는 강조합니다. */
+export function statusChip(
+  n: MatchedNotice,
+  today: string,
+): { label: string; tone: 'urgent' | 'open' | 'upcoming' | 'unknown' } {
+  const stage = n.match.stage;
+  if (stage === 'open') {
+    const days = daysTo(n.deadline, today);
+    if (days === 0) return { label: '오늘 마감', tone: 'urgent' };
+    if (days !== null && days <= 3) return { label: `마감 D-${days}`, tone: 'urgent' };
+    return { label: days === null ? '접수 중' : `접수 중 · D-${days}`, tone: 'open' };
+  }
+  if (stage === 'upcoming') {
+    const days = daysTo(n.starts, today);
+    return { label: days === null ? '접수 예정' : `접수 예정 · ${days}일 후`, tone: 'upcoming' };
+  }
+  return { label: stage === 'unknown' ? '일정 원문 확인' : stageLabels[stage], tone: 'unknown' };
 }
 export function selectNotices(
   notices: MatchedNotice[],
