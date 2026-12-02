@@ -1,11 +1,11 @@
 name: Daily housing data refresh
 
-# 매일 오전 9시(한국시간, UTC 00:00)에 공고를 수집해 공개 사본을 main에 발행합니다.
+# 매일 오전 8시 37분(한국시간, UTC 23:37)에 공고를 수집해 공개 사본을 main에 발행합니다.
 # main 변경은 연결된 Vercel 프로젝트가 자동 배포합니다.
-# GitHub 예약 실행은 부하에 따라 수십 분 늦게 시작될 수 있습니다.
+# 정각(특히 UTC 00시)은 혼잡해 예약 실행이 몇 시간 밀리거나 건너뛰어질 수 있어 정각을 피합니다.
 on:
   schedule:
-    - cron: '0 0 * * *'
+    - cron: '37 23 * * *'
   workflow_dispatch:
 
 permissions:
