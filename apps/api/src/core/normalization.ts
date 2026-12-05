@@ -112,9 +112,16 @@ export function normalizeHome(
     throw new Error('청약홈 응답의 필수 식별자 또는 공고명이 없습니다.');
   text(row.HOUSE_MANAGE_NO);
   text(row.PBLANC_NO);
-  const rental =
-    [row.RENT_SECD_NM, row.HOUSE_SECD_NM].some((v) => String(v ?? '').includes('임대')) ||
-    String(row.SEARCH_HOUSE_SECD) === '0203';
+  // 오피스텔 목록의 HOUSE_SECD_NM은 "오피스텔/도시형/민간임대" 같은 목록 분류명이라 '임대'가 들어 있습니다.
+  // 세부 구분이 오피스텔·도시형·생활숙박시설이면 분양으로 봅니다(2026-12 청약홈 화면 대조: 호반써밋 에디션 위례).
+  const detailName = String(row.HOUSE_DETAIL_SECD_NM ?? row.HOUSE_DTL_SECD_NM ?? '');
+  const rental = detailName.includes('임대')
+    ? true
+    : /오피스텔|도시형|생활숙박/.test(detailName)
+      ? false
+      : [row.RENT_SECD_NM, row.HOUSE_SECD_NM, detailName].some((v) =>
+          String(v ?? '').includes('임대'),
+        ) || String(row.SEARCH_HOUSE_SECD) === '0203';
   const schedules = [
     publicSchedule('특별공급', row.SPSPLY_RCEPT_BGNDE, row.SPSPLY_RCEPT_ENDDE),
     publicSchedule('일반공급', row.GNRL_RCEPT_BGNDE, row.GNRL_RCEPT_ENDDE),
