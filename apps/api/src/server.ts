@@ -1,3 +1,4 @@
+import { dedupeNotices } from './core/dedupe.js';
 import { isRecord, errorMessage, errorCode } from '@cheongyak-moa/contracts';
 import type {
   Environment,
@@ -198,7 +199,9 @@ export function createApp({
           .all()
           .filter((n) => !n.withdrawnFromProvider)
           .map((n) => ({ ...n, match: matchNotice(n, profile, today) }));
-        const notices = matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage));
+        const notices = dedupeNotices(
+          matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage)),
+        );
         const pastResults = pastAptResults(matched, today);
         const info = connection();
         const regionStats = store.regionStats();

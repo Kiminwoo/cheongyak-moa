@@ -6,6 +6,7 @@ import { matchNotice, koreaToday, REGIONS } from '@cheongyak-moa/domain';
 import { summarizeQuality } from './core/data-quality.js';
 import { pastAptResults } from './core/applyhome-results.js';
 import { sources } from './core/store.js';
+import { dedupeNotices } from './core/dedupe.js';
 
 // Deliberately never selects profile, favorites, run messages, or stored matching results.
 function publicNotice(n: Notice): Notice {
@@ -123,7 +124,10 @@ export function previewData(db: DatabaseSync, today = koreaToday()): BootstrapDa
       match,
     });
   }
-  const notices = matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage));
+  // 정정·재게시와 출처 간 이중 수집은 최신 공고 하나만 공개합니다.
+  const notices = dedupeNotices(
+    matched.filter((n) => !['closed', 'cancelled'].includes(n.match.stage)),
+  );
   const pastResults = pastAptResults(matched, today);
   const stats = db.prepare("SELECT value FROM meta WHERE key='region-stats'").get() as
     { value: string } | undefined;
