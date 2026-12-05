@@ -53,7 +53,8 @@ export async function refreshData(
   for (const result of await collectLocal(store, {
     rawDir,
     env,
-    includeIh: !strict,
+    // 인천도시공사는 사본 발행 필수 단위가 아니라 실패해도 다른 출처 발행을 막지 않습니다.
+    includeIh: true,
     includeSeoulYouth: true,
   }))
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);

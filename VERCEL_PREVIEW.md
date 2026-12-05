@@ -25,7 +25,7 @@ Vercel에서는 임시 고객 또는 관리자 계정으로 로그인해 공고 
 
 ## 매일 오전 8시 37분 자동 갱신 (GitHub Actions, 기본)
 
-`.github/workflows/daily-refresh.yml`이 매일 **오전 8시 37분 한국시간(UTC 23:37)**에 `npm run data:cloud`를 실행합니다. 직전 공개 사본에서 시작해 청약홈·LH·마이홈·서울 청년안심주택·SH/GH를 수집하고, 검증을 통과하면 공개 사본 파일만 `main`에 커밋합니다. Vercel이 그 커밋을 자동 배포합니다. GitHub 예약 실행은 부하에 따라 늦게 시작되거나 건너뛰어질 수 있어 혼잡한 정각(특히 UTC 00시)을 피했습니다. 정확한 시각이 필요하면 **Run workflow**로 직접 실행합니다.
+`.github/workflows/daily-refresh.yml`이 매일 **오전 8시 37분 한국시간(UTC 23:37)**에 `npm run data:cloud`를 실행합니다. 직전 공개 사본에서 시작해 청약홈·LH·마이홈·서울 청년안심주택·SH/GH를 수집하고, 검증을 통과하면 공개 사본 파일만 `main`에 커밋합니다. Vercel이 그 커밋을 자동 배포합니다. GitHub 예약 실행은 부하에 따라 늦게 시작되거나 건너뛰어질 수 있어 혼잡한 정각(특히 UTC 00시)을 피했습니다. 실제로 5~23시간 밀린 적이 있어 오전 10시 7분·낮 12시 17분·오후 3시 47분(한국시간)에 예비 예약을 둡니다. 예비 예약은 최신 `main`의 사본이 오늘 이미 발행됐으면 설치 전에 끝나고, 앞선 실행이 실패하거나 아직 시작되지 않았으면 수집합니다. 정확한 시각이 필요하면 **Run workflow**로 직접 실행합니다. 저장소 시크릿 `IH_SERVICE_KEY`가 있으면 인천도시공사 공고도 함께 수집하며, 실패해도 다른 출처 발행은 계속합니다.
 
 1. GitHub 저장소 **Settings → Secrets and variables → Actions**에 `APPLYHOME_SERVICE_KEY`, `LH_SERVICE_KEY`, `MYHOME_SERVICE_KEY`를 등록합니다. 청약홈 결과 API(15098905) 승인이 있으면 `APPLYHOME_RESULTS_SERVICE_KEY`도 등록합니다. 없으면 경쟁률 조회만 건너뜁니다.
 2. 발행에는 저장소 기본 토큰(`GITHUB_TOKEN`, contents 쓰기)을 사용하므로 별도 토큰이 필요 없습니다.
