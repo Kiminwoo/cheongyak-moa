@@ -1,0 +1,361 @@
+import React, { useState } from 'react';
+import type { View, Filters, FilterChange, Profile } from '@cheongyak-moa/contracts';
+import { typeLabels, money } from './lib.js';
+
+interface NavigationProps {
+  readOnly?: boolean;
+  view: View;
+  onNavigate: (view: View) => void;
+  favoriteCount: number;
+}
+interface SidebarProps {
+  readOnly?: boolean;
+  profile: Profile;
+  regions: string[];
+  filters: Filters;
+  onFilter: FilterChange;
+  onReset: () => void;
+  onProfile: () => void;
+  onSources: () => void;
+}
+
+export const navigation: [View, string, string][] = [
+  ['matching', '맞춤 청약', '⌂'],
+  ['all', '전체 청약', '▦'],
+  ['calendar', '캘린더', '▤'],
+  ['favorites', '관심 청약', '♡'],
+];
+
+export function Header({
+  view,
+  onNavigate,
+  favoriteCount,
+  onInstall,
+  installed,
+  readOnly,
+  account,
+}: NavigationProps & {
+  onInstall?: () => void;
+  installed: boolean;
+  account?: { role: 'admin' | 'client'; logout: () => void };
+}) {
+  return (
+    <header className="header">
+      <div className="header-inner">
+        <a className="brand" href="/" aria-label="청약모아 홈">
+          <img src="/favicon.svg" alt="" width="36" height="36" />
+          <span>
+            청약모아<span className="brand-dot">.</span>
+          </span>
+        </a>
+        <nav className="desktop-nav" aria-label="주 메뉴">
+          {navigation
+            .filter(([id]) => !readOnly || !['matching', 'favorites'].includes(id))
+            .map(([id, label]) => (
+              <button
+                key={id}
+                className={`nav ${view === id ? 'active' : ''}`}
+                aria-current={view === id ? 'page' : undefined}
+                onClick={() => onNavigate(id)}
+              >
+                {label}
+                {id === 'favorites' && <span>{favoriteCount}</span>}
+              </button>
+            ))}
+        </nav>
+        <div className="header-actions">
+          {account && (
+            <button className="local-chip account-logout" onClick={account.logout}>
+              <span>{account.role === 'admin' ? '관리자' : '고객'} ·</span> 로그아웃
+            </button>
+          )}
+          {onInstall && (
+            <button className="install-button" onClick={onInstall}>
+              <span className="action-text">{installed ? '앱 사용 안내' : '앱 설치 안내'}</span>{' '}
+              <span aria-hidden="true">↧</span>
+            </button>
+          )}
+          <button
+            className="local-chip"
+            onClick={() => onNavigate('sources')}
+            aria-label="데이터 연결 현황"
+          >
+            <span className="live-dot" />
+            데이터 현황 <span aria-hidden="true">↗</span>
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+export function MobileNavigation({ view, onNavigate, favoriteCount, readOnly }: NavigationProps) {
+  return (
+    <nav className="mobile-nav" aria-label="모바일 주 메뉴">
+      {navigation
+        .filter(([id]) => !readOnly || !['matching', 'favorites'].includes(id))
+        .map(([id, label, icon]) => (
+          <button
+            key={id}
+            className={view === id ? 'active' : ''}
+            aria-current={view === id ? 'page' : undefined}
+            onClick={() => onNavigate(id)}
+          >
+            <span className="mobile-nav-icon" aria-hidden="true">
+              {icon}
+              {id === 'favorites' && favoriteCount > 0 && <small>{favoriteCount}</small>}
+            </span>
+            {label}
+          </button>
+        ))}
+    </nav>
+  );
+}
+
+export function Hero({ onProfile, readOnly }: { onProfile: () => void; readOnly?: boolean }) {
+  return (
+    <section className="hero" aria-labelledby="hero-title">
+      <div className="hero-copy">
+        <p className="eyebrow">
+          <span /> 나의 다음 집을 만나는 곳
+        </p>
+        <h1 id="hero-title">
+          흩어진 청약을 모아,
+          <br />
+          내게 맞는 기회로.
+        </h1>
+        <p className="hero-description">
+          지역부터 예산, 나의 조건까지.
+          <br />
+          여러 기관의 청약을 한곳에서 차근차근 살펴보세요.
+        </p>
+        {!readOnly && (
+          <button className="hero-link" onClick={onProfile}>
+            내 조건 설정하기 <span aria-hidden="true">↗</span>
+          </button>
+        )}
+      </div>
+      <div className="hero-art" aria-hidden="true">
+        <svg viewBox="0 0 600 300" fill="none">
+          <circle cx="411" cy="79" r="47" fill="#d8e9ae" />
+          <path
+            d="M52 258C126 198 194 231 260 202c67-29 145 11 194-21 50-33 103-11 144 11v108H52Z"
+            fill="#deeadb"
+          />
+          <path d="m95 120 62-33 64 33v146H95Z" fill="#a8c4b5" />
+          <path d="m157 87 64 33v146h-64Z" fill="#8eaf9e" />
+          <path
+            d="m128 137 13-6v22l-13 6zm0 42 13-6v22l-13 6zm0 42 13-6v22l-13 6z"
+            fill="#eef4d9"
+          />
+          <path d="m210 68 78-35 88 35v201H210Z" fill="#f1f2df" />
+          <path d="m288 33 88 35v201h-88Z" fill="#c9d9c4" />
+          <path
+            d="M235 93h18v23h-18zm0 43h18v23h-18zm0 43h18v23h-18zm0 43h18v23h-18z"
+            fill="#6c9a83"
+          />
+          <path
+            d="M309 93h18v23h-18zm0 43h18v23h-18zm0 43h18v23h-18zm35-86h12v23h-12zm0 43h12v23h-12zm0 43h12v23h-12z"
+            fill="#96b29b"
+          />
+          <path d="m360 151 65-39 67 39v117H360Z" fill="#608d76" />
+          <path d="m425 112 67 39v117h-67Z" fill="#3d735b" />
+          <path
+            d="m382 166 17-8v22l-17 8zm0 39 17-8v22l-17 8zm57-39 14 7v21l-14-7zm0 39 14 7v21l-14-7z"
+            fill="#e2e8be"
+          />
+          <path d="M73 269h462" stroke="#71937e" strokeWidth="2" strokeLinecap="round" />
+          <path d="M87 261v-52m423 52v-72" stroke="#47725a" strokeWidth="4" />
+          <ellipse cx="87" cy="201" rx="23" ry="35" fill="#789c76" />
+          <ellipse cx="510" cy="190" rx="28" ry="39" fill="#9bb687" />
+          <path d="M63 269c0-20 23-28 39-8m377 8c0-23 23-32 39-12" fill="#547c5c" />
+          <path
+            d="M392 38h14m-7-7v14M180 59h10m-5-5v10"
+            stroke="#7a9a72"
+            strokeWidth="2"
+            strokeLinecap="round"
+          />
+        </svg>
+        <div className="art-caption">
+          <span>⌂</span> 새로운 시작은, 좋은 정보에서
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function DataNotice({
+  mode,
+  liveCount,
+  onSources,
+}: {
+  mode: Filters['dataMode'];
+  liveCount: number;
+  onSources: () => void;
+}) {
+  return (
+    <div className="data-notice">
+      <span className="notice-mark" aria-hidden="true">
+        i
+      </span>
+      <p>
+        {mode === 'live' ? (
+          <>
+            <strong>수집·가져온 공고 {liveCount}건을 보고 있어요.</strong> API 수집과 파일 자료를
+            구분해 데이터 현황에서 확인하세요.
+          </>
+        ) : mode === 'both' ? (
+          <>
+            <strong>공식 공고와 예시 공고를 함께 보고 있어요.</strong> 예시 표시는 실제 모집공고가
+            아닙니다.
+          </>
+        ) : (
+          <>
+            <strong>현재 예시 데이터로 둘러보고 있어요.</strong> 실제 공고가 아닌 화면·매칭 검증용
+            자료입니다.
+          </>
+        )}
+      </p>
+      <button onClick={onSources} aria-label="데이터 연결 현황">
+        데이터 연결 현황 <span aria-hidden="true">→</span>
+      </button>
+    </div>
+  );
+}
+
+export function Sidebar({
+  profile,
+  regions,
+  filters,
+  onFilter,
+  onReset,
+  onProfile,
+  onSources,
+  readOnly,
+}: SidebarProps) {
+  const [expanded, setExpanded] = useState(false);
+  const entries = [
+    ['관심 지역', profile.regions?.join(' · ') || '전국'],
+    ['주거유형', profile.types?.map((t) => typeLabels[t]).join(' · ') || '모든 유형'],
+    ['분양 예산', profile.saleBudget == null ? '아직 입력 전' : money(profile.saleBudget * 10000)],
+    [
+      '임대 보증금',
+      profile.depositBudget == null ? '아직 입력 전' : money(profile.depositBudget * 10000),
+    ],
+  ];
+  return (
+    <aside className="sidebar" aria-label="나의 조건과 검색 필터">
+      {!readOnly && (
+        <>
+          <div className="side-heading">
+            <div>
+              <p className="eyebrow">MY CONDITIONS</p>
+              <h2>나의 청약 조건</h2>
+            </div>
+            <span className="round-icon" aria-hidden="true">
+              ⌁
+            </span>
+          </div>
+          <div
+            id="profile-summary"
+            className={Object.keys(profile).length ? undefined : 'empty-profile'}
+          >
+            <div className="summary-items">
+              {entries.map(([label, value]) => (
+                <div className="summary-item" key={label}>
+                  <span>{label}</span>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+          <button className="primary full" onClick={onProfile}>
+            {Object.keys(profile).length ? '내 조건 수정하기' : '내 조건 설정하기'}{' '}
+            <span aria-hidden="true">＋</span>
+          </button>
+          <p className="side-footnote">
+            조건을 입력할수록
+            <br />
+            추천 이유를 자세히 알려드려요.
+          </p>
+        </>
+      )}
+      <button
+        className="mobile-filter-toggle secondary"
+        aria-expanded={expanded}
+        aria-controls="search-filters"
+        onClick={() => setExpanded(!expanded)}
+      >
+        검색 필터 {filters.region || filters.type ? '· 적용 중' : ''}
+        <span aria-hidden="true">{expanded ? '−' : '＋'}</span>
+      </button>
+      <div id="search-filters" className={`filter-section ${expanded ? 'expanded' : ''}`}>
+        <div className="side-divider" />
+        <label className="field-label" htmlFor="filter-region">
+          공급 지역
+        </label>
+        <select
+          id="filter-region"
+          value={filters.region}
+          onChange={(e) => onFilter('region', e.target.value)}
+        >
+          <option value="">전국 모든 지역</option>
+          {regions.map((r) => (
+            <option key={r}>{r}</option>
+          ))}
+        </select>
+        <label className="field-label" htmlFor="filter-type">
+          주거유형
+        </label>
+        <select
+          id="filter-type"
+          value={filters.type}
+          onChange={(e) => onFilter('type', e.target.value as Filters['type'])}
+        >
+          <option value="">모든 주거유형</option>
+          {Object.entries(typeLabels).map(([v, label]) => (
+            <option key={v} value={v}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <label className="field-label" htmlFor="filter-data">
+          데이터 구분
+        </label>
+        <select
+          id="filter-data"
+          value={filters.dataMode}
+          onChange={(e) => onFilter('dataMode', e.target.value as Filters['dataMode'])}
+        >
+          <option value="demo">예시 공고</option>
+          <option value="live">수집·가져온 공고</option>
+          <option value="both">전체 · 예시 포함</option>
+        </select>
+        <button className="reset-button" onClick={onReset}>
+          ↻ 검색 필터 초기화
+        </button>
+        <label className="check-label">
+          <input
+            type="checkbox"
+            checked={filters.excludeMismatch}
+            onChange={(e) => onFilter('excludeMismatch', e.target.checked)}
+          />{' '}
+          선호 조건 불일치 제외
+        </label>
+        <p className="helper">금액·지역 미확인 공고는 확인 대상으로 남깁니다.</p>
+      </div>
+      <div className="coverage-card">
+        <span className="mini-label">조금씩, 더 넓게</span>
+        <strong>청약 정보의 빈틈을 줄여요.</strong>
+        <p>
+          연동 기관과 확인 범위를
+          <br />
+          투명하게 안내합니다.
+        </p>
+        <button onClick={onSources}>
+          수집 범위 확인 <span aria-hidden="true">↗</span>
+        </button>
+      </div>
+    </aside>
+  );
+}
