@@ -23,6 +23,23 @@ test('실제 공고의 미제공 가격·규칙을 생성하지 않는다', () =
   assert.equal(n.isDemo, false);
   assert.equal(n.starts, '2026-11-09');
 });
+test('오피스텔 목록 분류명의 임대 문구로 오피스텔 분양을 임대로 분류하지 않는다', () => {
+  const op = ['getUrbtyOfctlLttotPblancDetail', 'officetel', '오피스텔'] as const;
+  const listName = { ...row, HOUSE_SECD_NM: '오피스텔/도시형/민간임대' };
+  assert.equal(
+    normalizeHome({ ...listName, HOUSE_DTL_SECD_NM: '오피스텔' }, ...op).type,
+    'officetel',
+  );
+  assert.equal(
+    normalizeHome({ ...listName, HOUSE_DTL_SECD_NM: '도시형생활주택' }, ...op).type,
+    'officetel',
+  );
+  assert.equal(normalizeHome({ ...listName, HOUSE_DTL_SECD_NM: '민간임대' }, ...op).type, 'rental');
+  assert.equal(
+    normalizeHome({ ...row, RENT_SECD_NM: '분양전환 가능임대' }, 'apt', 'sale', 'APT').type,
+    'rental',
+  );
+});
 test('청약홈 필수 식별자 누락과 위험 URL 처리', () => {
   assert.throws(() => normalizeHome({ ...row, PBLANC_NO: null }, 'apt', 'sale', 'APT'));
   assert.equal(
