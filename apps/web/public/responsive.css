@@ -18,7 +18,7 @@
 .connection-steps ol {
   padding-left: 20px;
   font-size: var(--text-sm);
-  color: var(--gray-500);
+  color: var(--text-muted);
   line-height: 2.1;
 }
 .connection-steps .source-actions {
@@ -39,7 +39,7 @@
 .quality-grid span {
   display: block;
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .quality-grid strong {
   display: block;
@@ -648,7 +648,7 @@ textarea {
     border: 0;
     padding: 6px;
     font-size: var(--text-2xs);
-    color: var(--gray-500);
+    color: var(--text-muted);
     min-height: 53px;
   }
   .mobile-nav button.active {
@@ -845,7 +845,7 @@ textarea {
   .agenda-date h4 > span:not(.badge) {
     font-size: var(--text-sm);
     font-weight: 400;
-    color: var(--gray-500);
+    color: var(--text-muted);
   }
   .agenda-event {
     width: 100%;
@@ -866,7 +866,7 @@ textarea {
   }
   .agenda-event > span:last-child {
     margin-left: auto;
-    color: var(--gray-500);
+    color: var(--text-muted);
   }
   .agenda-event .badge {
     flex-shrink: 0;
