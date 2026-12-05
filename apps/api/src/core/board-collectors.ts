@@ -43,9 +43,9 @@ export async function collectBoards(
     includeClosed?: boolean;
   } = {},
 ): Promise<CollectionResult[]> {
-  const maxPages = Number(env.BOARD_MAX_PAGES || 5);
-  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 20)
-    throw new Error('게시판 페이지 수는 1~20 사이의 정수여야 합니다.');
+  const maxPages = Number(env.BOARD_MAX_PAGES || 10);
+  if (!Number.isInteger(maxPages) || maxPages < 1 || maxPages > 30)
+    throw new Error('게시판 페이지 수는 1~30 사이의 정수여야 합니다.');
   const results: CollectionResult[] = [];
   for (const source of ['sh', 'gh'] as const) {
     if (

@@ -259,6 +259,37 @@ test('SH 본문 글의 접수기간·공고일·발표일을 흔한 날짜 표�
   assert.equal(read('■ 접수기간 : 첨부된 모집 공고문의 일정을 참조해 주세요').deadline, null);
 });
 
+test('SH 본문의 인터넷 청약신청·인터넷접수·공급위치를 읽고 지역을 서울로 둔다', () => {
+  const read = (body: string, title = entry.title) =>
+    parseBoardDetail(detail(body).replaceAll(entry.title, title), 'sh', { ...entry, title });
+  const youth = read(
+    '□ 공급일정 ○ 입주자모집공고 : 2026. 11. 30(월) ○ 인터넷 청약신청 : 2026. 12. 14.(월) 10:00 ~ 12. 18.(금) 17:00 ○ 서류제출기간 : 2026. 12. 21.(월) ~ 12. 28.(월) ○ 당첨자 발표 : 2027. 2. 19.(금) 16:00 예정 ○ 공급위치 : 서울특별시 6개 자치구 (강남구, 강동구)',
+  );
+  assert.equal(youth.starts, '2026-12-14');
+  assert.equal(youth.deadline, '2026-12-18');
+  assert.equal(youth.announced, '2026-11-30');
+  assert.equal(youth.winnerDate, '2027-02-19');
+  assert.equal(youth.region, '서울');
+  assert.match(youth.address, /^서울특별시 6개 자치구/);
+  const medical = read(
+    '■ 모집공고일: 2026년 11월 30일 월요일 ■ 접수일 ○ 인터넷접수: 2026. 12. 15.(화) 10:00 ~ 2026. 12. 17.(목) 17:00 ○ 방문접수: 2026. 12. 15.(화) ~ 2026. 12. 16.(수) 10:00 ~ 17:00 (점심시간 12:00 ~ 13:00 제외) ■ 서류심사대상자 발표: 2026. 12. 28.(월) 17:00 이후 - 서류제출 기간: 2027. 1. 4.(월) ~ 2027. 1. 7.(목)',
+  );
+  assert.equal(medical.starts, null);
+  assert.equal(medical.deadline, '2026-12-17');
+  assert.deepEqual(
+    medical.schedules.map((s) => s.label),
+    ['본문 인터넷접수', '본문 방문접수'],
+  );
+  const deposit = read('■ 인터넷 청약접수 : 2026.12.14.(월) 10시 ~ 2026.12.16.(수) 17시');
+  assert.equal(deposit.deadline, '2026-12-16');
+  assert.equal(deposit.region, '서울');
+  const district = read(
+    '■ 접수기간 : 2026.11.24.(화) ~ 12.07.(월)',
+    '2026년 하반기 금천구 신혼부부(수요자맞춤형)주택 잔여세대 입주자 모집 공고',
+  );
+  assert.equal(district.city, '금천구');
+});
+
 test('당일 게시물의 NEW 배지를 제목에서 빼고 상세 제목과 맞춘다', () => {
   const title = '자립준비청년 2026년 하반기 청년 매입임대주택 우선공급 입주자 모집공고';
   const list = `<table><thead><tr><th>번호</th><th>제목</th><th>등록일</th></tr></thead><tbody>
