@@ -1120,6 +1120,9 @@ textarea {
 .sidebar:not(:has(.side-heading)) .filter-section > .side-divider {
   display: none;
 }
+.sidebar:not(:has(.side-heading)) .filter-section > .field-label:first-of-type {
+  margin-top: 0;
+}
 
 /* ── 컴포넌트 ───────────────────────────────────────────────── */
 
