@@ -137,7 +137,12 @@ export function normalizeMyhome(
       throw new Error('마이홈 필수 공고 식별정보 누락');
     const starts = date(row.beginDe),
       deadline = date(row.endDe);
-    const region = regionName(text(row.brtcNm));
+    const signgu = text(row.signguNm);
+    const region = regionName(
+      signgu ? `${text(row.brtcNm)} ${signgu}` : text(row.fullAdres) || text(row.brtcNm),
+      title,
+      issuer,
+    );
     const address =
       text(row.fullAdres) || [text(row.brtcNm), text(row.signguNm)].filter(Boolean).join(' ');
     const sourceUrl =
@@ -334,6 +339,13 @@ export function lhSupplements(
   return result;
 }
 
+function refinedRegion(notice: Notice, address: string): string {
+  const region = regionName(address, notice.title, notice.issuerName);
+  return ['광주', '전남'].includes(notice.region) && ['광주', '전남'].includes(region)
+    ? region
+    : notice.region;
+}
+
 /** 원 공고의 출처 항목은 유지하고, 비어 있는 일정·금액만 마이홈 값으로 채웁니다. */
 export function applySupplement(notice: Notice, supplement: MyhomeSupplement): Notice {
   const hasPrice =
@@ -346,6 +358,8 @@ export function applySupplement(notice: Notice, supplement: MyhomeSupplement): N
     winnerDate: supplement.winnerDate ?? notice.winnerDate,
     units: notice.units ?? supplement.units,
     address: supplement.address || notice.address,
+    // 전남광주통합특별시는 시도 코드만으로 광주·전남을 나눌 수 없어 단지 주소로 다시 판단합니다.
+    region: supplement.address ? refinedRegion(notice, supplement.address) : notice.region,
     city: notice.city || supplement.city,
     ...(hasPrice
       ? {
@@ -367,6 +381,7 @@ export function keptSupplement(existing: Notice): Partial<Notice> {
   if (existing.provenance?.supplementedBy !== 'myhome') return {};
   return {
     ...Object.fromEntries(SUPPLEMENT_FIELDS.map((field) => [field, existing[field]])),
+    region: existing.region,
     provenance: existing.provenance,
   };
 }

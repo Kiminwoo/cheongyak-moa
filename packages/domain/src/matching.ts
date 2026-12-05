@@ -49,9 +49,33 @@ export function dateOnly(value: unknown): string | null {
     ? null
     : result;
 }
-export function regionName(value: unknown = ''): string {
+const GWANGJU_DISTRICTS = new Set(['동구', '서구', '남구', '북구', '광산구']);
+const UNIFIED_GWANGJU_JEONNAM = /^\s*(?:전남광주|광주전남)통합특별시/;
+/**
+ * 2026년 7월 출범한 전남광주통합특별시 주소를 기존 광주·전남 구분으로 나눕니다.
+ * 자치구(동·서·남·북·광산구)는 광주, 시·군은 전남입니다. 주소에 시군구가 없으면
+ * 공고명·공급기관 같은 보조 문구의 '광주'(광주전남·전남광주 묶음 표기 제외)로 판단하고,
+ * 그래도 알 수 없으면 전남으로 둡니다.
+ */
+function unifiedGwangjuJeonnam(value: string, hints: unknown[]): string | null {
+  if (!UNIFIED_GWANGJU_JEONNAM.test(value)) return null;
+  for (const address of [value, ...hints].map((item) => String(item ?? ''))) {
+    if (!UNIFIED_GWANGJU_JEONNAM.test(address)) continue;
+    const district = address.trim().split(/\s+/)[1] ?? '';
+    if (GWANGJU_DISTRICTS.has(district)) return '광주';
+    if (/[시군]$/.test(district)) return '전남';
+  }
+  for (const hint of hints) {
+    const text = String(hint ?? '').replace(/광주\s*전남|전남\s*광주/g, '');
+    if (/광주/.test(text)) return '광주';
+  }
+  return '전남';
+}
+export function regionName(value: unknown = '', ...hints: unknown[]): string {
   const v = String(value);
   if (v.trim() === '전국') return '전국';
+  const unified = unifiedGwangjuJeonnam(v, hints);
+  if (unified) return unified;
   const aliases = {
     충청북: '충북',
     충청남: '충남',

@@ -91,6 +91,29 @@ test('공고별 단지를 합치고 서로 다른 기간·전국 지역·안전�
   assert.throws(() => normalizeMyhome([{ ...row, endDe: '20260230' }]));
 });
 
+test('전남광주통합특별시 공고를 시군구로 광주·전남에 나눈다', () => {
+  const unified = { ...row, suplyInsttNm: '광주광역시도시공사', brtcNm: '전남광주통합특별시' };
+  const [gwangju, jeonnam, unknownDistrict] = [
+    {
+      ...unified,
+      pblancId: '201',
+      signguNm: '광산구',
+      fullAdres: '전남광주통합특별시 광산구 선운로 34',
+    },
+    {
+      ...unified,
+      pblancId: '202',
+      signguNm: '나주시',
+      fullAdres: '전남광주통합특별시 나주시 그린로 63',
+    },
+    { ...unified, pblancId: '203', signguNm: '', fullAdres: '' },
+  ].map((item) => normalizeMyhome([item]).notices[0]);
+  assert.equal(gwangju.region, '광주');
+  assert.equal(jeonnam.region, '전남');
+  // 시군구가 없으면 공급기관명(광주광역시도시공사)으로 판단합니다.
+  assert.equal(unknownDistrict.region, '광주');
+});
+
 test('마감·취소·현재 목록에서 사라진 공고는 활성으로 노출하지 않는다', async (t) => {
   const { store, rawDir } = setup(t);
   const env = { MYHOME_SERVICE_KEY: 'fake-secret' };

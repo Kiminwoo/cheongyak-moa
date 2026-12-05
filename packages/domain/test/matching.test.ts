@@ -24,6 +24,22 @@ test('지역명을 공통 코드로 변환한다', () => {
   assert.equal(regionName('전국'), '전국');
   assert.equal(regionName('알수없는지역'), '미확인');
 });
+test('전남광주통합특별시 주소를 자치구는 광주, 시·군은 전남으로 나눈다', () => {
+  assert.equal(regionName('전남광주통합특별시 광산구 선운로 34'), '광주');
+  assert.equal(regionName('전남광주통합특별시 남구 효우2로 20'), '광주');
+  assert.equal(regionName('전남광주통합특별시 나주시 그린로 154'), '전남');
+  assert.equal(regionName('전남광주통합특별시 고흥군 도양읍'), '전남');
+  assert.equal(regionName('광주전남통합특별시 북구'), '광주');
+  // 시도만 있으면 상세 주소·공고명·공급기관으로 판단합니다.
+  assert.equal(regionName('전남광주통합특별시', '전남광주통합특별시 서구 상무대로 1'), '광주');
+  assert.equal(regionName('전남광주통합특별시', '광주선운2 A-1,3블록 신혼희망타운'), '광주');
+  assert.equal(regionName('전남광주통합특별시', '서림마을 행복주택', '광주광역시도시공사'), '광주');
+  assert.equal(regionName('전남광주통합특별시', '광주전남혁신 빛가람LH3단지'), '전남');
+  assert.equal(regionName('전남광주통합특별시', '[전남광주통합특별시] 매입임대'), '전남');
+  // 통합특별시가 아닌 주소에는 보조 문구를 쓰지 않습니다.
+  assert.equal(regionName('경기도 광주시 오포읍', '광주 오포 행복주택'), '경기');
+  assert.equal(regionName('광주광역시 광산구'), '광주');
+});
 test('알 수 없는 조건과 음수·무한 예산을 거부한다', () => {
   for (const p of [
     { regions: ['없는 지역'] },
