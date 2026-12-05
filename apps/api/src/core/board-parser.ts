@@ -31,8 +31,9 @@ const isoDate = ([year, month, day]: DateParts) =>
   dateOnly(`${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`);
 /** "시작 ~ 끝" 하나만 읽습니다. 끝 날짜의 연도가 없거나 원문 연도 오기로 시작보다 앞서면 시작 연도 기준으로 맞춥니다. */
 export function dateRange(value: string): [string, string] | null {
+  // "12.15 ~ 12.16 10:00 ~ 17:00"처럼 시간 구간이 뒤따르면 앞의 날짜 구간만 씁니다.
   const parts = value.split(/[~∼〜]/);
-  if (parts.length !== 2) return null;
+  if (parts.length < 2) return null;
   const from = firstDate(parts[0]);
   const to = from && firstDate(parts[1], from[0]);
   if (!from || !to) return null;
@@ -174,6 +175,19 @@ export function parseBoardList(
   }
 }
 
+const BOARD_HOME_REGION: Record<BoardSource, string> = { sh: '서울', gh: '경기' };
+function boardRegion(source: BoardSource, address: string, title: string): string {
+  const region = regionName(address, title);
+  return region === '미확인' ? BOARD_HOME_REGION[source] : region;
+}
+/** 주소의 시군구, 없으면 제목의 "금천구 ..." 같은 단일 자치구·시를 씁니다. */
+function boardCity(address: string, title: string): string {
+  const fromAddress = /^\S+\s+([가-힣]+[시군구])(?=\s|$)/.exec(address)?.[1];
+  if (fromAddress) return fromAddress;
+  const named = [...title.matchAll(/(?:^|\s)([가-힣]{1,4}[구시])(?=\s)/g)].map((m) => m[1]);
+  return named.length === 1 && named[0] !== '자치구' ? named[0] : '';
+}
+
 export function parseBoardDetail(html: string, source: BoardSource, entry: BoardEntry): Notice {
   const window = documentFrom(html);
   try {
@@ -225,13 +239,24 @@ export function parseBoardDetail(html: string, source: BoardSource, entry: Board
     }
     // SH 상세는 표 없이 "■ 접수기간 : 2026.11.24.(화) ~ 12.07.(월)" 같은 본문 글로 씁니다.
     const body = clean(content.textContent);
+    // "인터넷 청약신청 :", "인터넷접수:", "방문접수:"도 접수 일정입니다. "서류접수·서류제출"은 제외합니다.
     if (!schedules.length)
       for (const match of body.matchAll(
-        /(?:청약|신청|접수)\s*(?:기간|일정)\s*[:：]\s*([^■○]{0,80})/g,
+        /(?<![가-힣])((?:인터넷|방문|현장|모바일)?\s*(?:청약\s*(?:접수|신청)|신청\s*접수|청약|신청|접수)\s*(?:기간|일정|일시)?)\s*[:：]\s*([^■○□]{0,80})/g,
       )) {
-        const range = dateRange(match[1]);
-        if (range) schedules.push({ label: '본문 접수기간', start: range[0], end: range[1] });
+        const range = dateRange(match[2]);
+        const label = clean(match[1]);
+        if (range)
+          schedules.push({
+            label: /기간|일정|일시/.test(label) ? '본문 접수기간' : `본문 ${label}`,
+            start: range[0],
+            end: range[1],
+          });
       }
+    if (!address)
+      address = clean(
+        body.match(/(?:공급\s*위치|주택\s*소재지|소재지)\s*[:：]\s*([^■○□]{0,80})/)?.[1] ?? '',
+      );
     const labeledDate = (pattern: RegExp) => {
       const found = body.match(pattern)?.[1];
       const parts = found ? firstDate(found) : null;
@@ -256,8 +281,9 @@ export function parseBoardDetail(html: string, source: BoardSource, entry: Board
       issuerName: source === 'sh' ? '서울주택도시개발공사' : '경기주택도시공사',
       provider: `${source}-board`,
       title: entry.title,
-      region: regionName(address),
-      city: '',
+      // SH는 서울, GH는 경기 공급만 하므로 주소가 없으면 기관 소재 시도로 둡니다.
+      region: boardRegion(source, address, entry.title),
+      city: boardCity(address, entry.title),
       address: address || '공급 위치 원문 확인',
       type: entry.type,
       subtype: entry.type === 'rental' ? '공공임대 · 게시판' : '주택분양 · 게시판',
@@ -272,7 +298,7 @@ export function parseBoardDetail(html: string, source: BoardSource, entry: Board
       priceBasis: '공식 게시판 첨부 공고문 금액·주택형 대조 필요',
       description:
         '공식 게시판 모집공고입니다. 게시일은 신청 자격 기준일이 아닙니다. 첨부 공고문에만 있는 일정·금액·신청 자격은 원문을 확인해 주세요.',
-      announced: labeledDate(/모집\s*공고일\s*[:：]\s*([^■○]{0,30})/),
+      announced: labeledDate(/모집\s*공고(?:일)?\s*[:：]\s*([^■○□]{0,30})/),
       publicationDate: entry.posted,
       starts: periods.length === 1 ? periods[0].start : null,
       deadline,
