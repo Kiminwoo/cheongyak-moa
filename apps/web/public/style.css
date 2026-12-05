@@ -728,6 +728,7 @@ input[type='checkbox'] {
 }
 .card-top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-bottom: 14px;
@@ -1330,36 +1331,12 @@ dialog::backdrop {
 .skip:focus {
   top: 10px;
 }
-@media (min-width: 1500px) {
-  .container,
-  .header-inner {
-    max-width: 1340px;
-  }
-  .hero {
-    height: 335px;
-  }
-  .workspace {
-    grid-template-columns: 265px minmax(0, 1fr);
-    gap: 38px;
-  }
-  .card {
-    padding: 23px;
-  }
-}
-@media (max-width: 1050px) {
+@media (max-width: 1179px) {
   .header-inner {
     gap: 30px;
   }
   .header nav {
     gap: 17px;
-  }
-  .local-chip {
-    font-size: 0;
-    gap: 0;
-    padding: 10px;
-  }
-  .local-chip span:last-child {
-    display: none;
   }
   .workspace {
     grid-template-columns: 225px minmax(0, 1fr);
@@ -1401,8 +1378,8 @@ dialog::backdrop {
     right: 0;
   }
 }
-@media (max-width: 760px),
-  (max-width: 1000px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
+@media (max-width: 599px),
+  (max-width: 1023px) and (max-height: 520px) and (orientation: landscape) and (pointer: coarse) {
   .header {
     height: auto;
   }
