@@ -1120,3 +1120,136 @@ textarea {
 .sidebar:not(:has(.side-heading)) .filter-section > .side-divider {
   display: none;
 }
+
+/* ── 컴포넌트 ───────────────────────────────────────────────── */
+
+/* 카드: 살짝 떠오르는 반응으로 누를 수 있음을 알립니다. */
+.card {
+  transition:
+    border-color var(--duration-fast) var(--ease),
+    box-shadow var(--duration) var(--ease),
+    transform var(--duration) var(--ease);
+}
+@media (hover: hover) {
+  .card:hover {
+    border-color: var(--border-strong);
+    box-shadow: var(--shadow-md);
+    transform: translateY(-2px);
+  }
+}
+.card h3,
+.card-title {
+  font-weight: var(--weight-semibold);
+  letter-spacing: -0.3px;
+}
+
+/* 필터 칩 */
+.pill {
+  transition:
+    background var(--duration-fast),
+    border-color var(--duration-fast),
+    color var(--duration-fast);
+}
+.pill:not(.active):hover {
+  border-color: var(--green-300);
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+/* 손가락 입력 기기: 누르는 영역을 44px 기준으로 넓힙니다. */
+@media (pointer: coarse) {
+  .pill {
+    min-height: 40px;
+    padding-inline: 14px;
+  }
+  .bookmark {
+    min-width: var(--tap-target);
+    min-height: var(--tap-target);
+    margin: -6px -6px 0 0;
+  }
+  .card-bottom button,
+  .reset-button,
+  .install-button,
+  .local-chip {
+    min-height: var(--tap-target);
+  }
+}
+
+/* 휴대폰: 필터 칩은 한 줄로 두고 옆으로 넘겨 봅니다. */
+@media (max-width: 599px) {
+  .filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    margin-inline: calc(-1 * var(--phone-gutter, 16px));
+    padding-inline: var(--phone-gutter, 16px);
+    scroll-padding-inline: var(--phone-gutter, 16px);
+  }
+  .filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+  .filter-pills .pill {
+    flex-shrink: 0;
+  }
+}
+
+/* 공고 상세: 태블릿·PC는 오른쪽 시트로 열어 목록 맥락을 유지합니다. */
+.app-dialog--sheet[open] {
+  animation: sheet-in-right var(--duration) var(--ease);
+}
+@media (min-width: 600px) {
+  .app-dialog--sheet {
+    inset: 0 0 0 auto;
+    margin: 0;
+    width: min(640px, 88vw);
+    height: 100vh;
+    height: 100dvh;
+    max-height: none;
+    border-radius: var(--radius-xl) 0 0 var(--radius-xl);
+    border-right: 0;
+    overflow: auto;
+  }
+}
+@media (min-width: 1440px) {
+  .app-dialog--sheet {
+    width: 720px;
+  }
+}
+/* 휴대폰: 아래에서 올라오는 시트 */
+@media (max-width: 599px) {
+  .app-dialog.app-dialog--sheet {
+    inset: auto 0 0 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - var(--safe-top) - 24px);
+    border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+    border-bottom: 0;
+    padding-bottom: var(--safe-bottom);
+  }
+  .app-dialog--sheet[open] {
+    animation-name: sheet-in-up;
+  }
+}
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+}
+@keyframes sheet-in-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .app-dialog--sheet[open] {
+    animation: none;
+    transition: none;
+  }
+  .card:hover {
+    transform: none;
+  }
+}
