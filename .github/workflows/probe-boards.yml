@@ -1,0 +1,51 @@
+name: Probe local agency boards (temporary)
+on:
+  push:
+    branches: ['claude/project-thread-lxip46']
+    paths: ['.github/workflows/probe-boards.yml']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch robots and list pages
+        run: |
+          mkdir -p out
+          i=0
+          while read -r url; do
+            i=$((i+1))
+            code=$(curl -sS -L -m 25 -A 'cheongyak-moa-probe/1.0 (+https://github.com/Kiminwoo/cheongyak-moa)' -o "out/$i.html" -w '%{http_code} %{url_effective}' "$url" 2>&1 || true)
+            echo "$i $code $url" | tee -a out/index.txt
+            sleep 2
+          done <<'URLS'
+          https://www.bmc.busan.kr/robots.txt
+          https://www.bmc.busan.kr/bmc/bbs/list.do?ptIdx=769&mId=0702000000
+          https://apply.bmc.busan.kr/robots.txt
+          https://apply.bmc.busan.kr/smw/smw113020/selectPbancRentHouseList.do
+          https://www.umca.co.kr/robots.txt
+          https://www.umca.co.kr/umca/bbs/list.do?bbsId=BBS_0000000000000004&mId=001001004000000000
+          https://www.dudc.or.kr/robots.txt
+          https://www.dudc.or.kr/
+          https://www.dcco.kr/robots.txt
+          https://www.dcco.kr/
+          https://www.gndc.co.kr/robots.txt
+          https://www.gndc.co.kr/
+          https://www.gmcc.co.kr/robots.txt
+          https://www.gmcc.co.kr/
+          https://www.gbdc.co.kr/robots.txt
+          https://www.gbdc.co.kr/
+          https://www.jbdc.co.kr/robots.txt
+          https://www.jndc.co.kr/robots.txt
+          https://www.cbdc.co.kr/robots.txt
+          https://www.cndc.kr/robots.txt
+          https://www.gwd.go.kr/robots.txt
+          https://www.gh.or.kr/robots.txt
+          https://www.khug.or.kr/robots.txt
+          https://www.applyhome.co.kr/robots.txt
+          URLS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: probe
+          path: out
