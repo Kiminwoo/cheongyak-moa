@@ -17,6 +17,7 @@
   --lime-300: #c3d58a;
   --lime-500: #a3bd59;
   --lime-700: #6d8653;
+  --lime-800: #56683f;
   --gray-0: #ffffff;
   --gray-25: #fafbf7;
   --gray-50: #f5f6f0;
@@ -209,7 +210,7 @@ button:active {
   white-space: nowrap;
 }
 .brand-dot {
-  color: var(--green-400);
+  color: var(--green-500);
 }
 .header nav {
   height: 100%;
@@ -284,7 +285,7 @@ button:active {
   font-size: var(--text-2xs);
   letter-spacing: 1.6px;
   font-weight: 700;
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin: 0 0 12px;
 }
 .hero .eyebrow {
@@ -346,7 +347,7 @@ h1 {
   border: 1px solid var(--green-100);
   border-radius: var(--radius-pill);
   padding: 9px 14px;
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-size: var(--text-2xs);
   transform: rotate(5deg);
 }
@@ -360,7 +361,7 @@ h1 {
   align-items: center;
   gap: 10px;
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   padding: 12px 16px;
   border: 1px solid var(--gray-200);
   background: var(--gray-50);
@@ -389,7 +390,7 @@ h1 {
   background: none;
   white-space: nowrap;
   font-size: var(--text-xs);
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .data-notice button span {
   margin-left: 9px;
@@ -424,7 +425,7 @@ h1 {
   border-radius: 50%;
   background: var(--green-50);
   padding: 8px;
-  color: var(--lime-700);
+  color: var(--lime-800);
   font-size: var(--text-2xl);
   line-height: 1;
 }
@@ -441,7 +442,7 @@ h1 {
   gap: 8px;
 }
 .summary-item span {
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .summary-item strong {
   font-weight: 500;
@@ -471,7 +472,7 @@ h1 {
 .side-footnote {
   font-size: var(--text-2xs);
   line-height: 1.8;
-  color: var(--gray-500);
+  color: var(--text-muted);
   text-align: center;
   margin: 11px 0 0;
 }
@@ -501,7 +502,7 @@ select {
   align-items: center;
   gap: 6px;
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin: 17px 0;
 }
 input[type='checkbox'] {
@@ -513,7 +514,7 @@ input[type='checkbox'] {
   border: 0;
   background: none;
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   width: 100%;
   padding: 5px;
 }
@@ -525,7 +526,7 @@ input[type='checkbox'] {
 }
 .mini-label {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   display: block;
   margin-bottom: 7px;
 }
@@ -536,14 +537,14 @@ input[type='checkbox'] {
 .coverage-card p {
   font-size: var(--text-2xs);
   line-height: 1.8;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .coverage-card button {
   border: 0;
   background: none;
   padding: 0;
   font-size: var(--text-2xs);
-  color: var(--lime-700);
+  color: var(--lime-800);
   width: 100%;
   display: flex;
   justify-content: space-between;
@@ -566,12 +567,12 @@ input[type='checkbox'] {
 }
 .results-heading p:not(.eyebrow) {
   font-size: var(--text-sm);
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin: 0;
 }
 .today {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .stats {
@@ -592,7 +593,7 @@ input[type='checkbox'] {
 .stat-label {
   display: block;
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin-bottom: 9px;
 }
 .stat strong {
@@ -602,7 +603,7 @@ input[type='checkbox'] {
 }
 .stat strong small {
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-weight: 400;
   margin-left: 5px;
 }
@@ -614,7 +615,7 @@ input[type='checkbox'] {
   display: grid;
   place-items: center;
   font-size: var(--text-xl);
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .stat.highlight {
   background: var(--green-100);
@@ -651,7 +652,7 @@ input[type='checkbox'] {
 }
 .search-box span {
   font-size: var(--text-3xl);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .search-box input {
   width: 100%;
@@ -663,7 +664,7 @@ input[type='checkbox'] {
   color: var(--ink);
 }
 .search-box input::placeholder {
-  color: var(--gray-400);
+  color: var(--gray-500);
 }
 .search-box kbd {
   font-size: var(--text-2xs);
@@ -695,7 +696,7 @@ input[type='checkbox'] {
   border: 1px solid var(--gray-200);
   border-radius: var(--radius-pill);
   background: transparent;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .pill.active {
   background: var(--green);
@@ -704,7 +705,7 @@ input[type='checkbox'] {
 }
 #result-count {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   white-space: nowrap;
 }
 .cards {
@@ -751,11 +752,11 @@ input[type='checkbox'] {
   background: var(--blue-50);
 }
 .badge.amber {
-  color: var(--amber-500);
+  color: var(--amber-700);
   background: var(--amber-50);
 }
 .badge.gray {
-  color: var(--gray-500);
+  color: var(--text-muted);
   background: var(--gray-100);
 }
 .bookmark {
@@ -764,7 +765,7 @@ input[type='checkbox'] {
   top: 17px;
   border: 0;
   background: none;
-  color: var(--gray-400);
+  color: var(--gray-500);
   padding: 3px;
   display: flex;
 }
@@ -780,7 +781,7 @@ input[type='checkbox'] {
 }
 .card-location {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin: 0 0 6px;
 }
 .card h3 {
@@ -804,7 +805,7 @@ input[type='checkbox'] {
 }
 .card-meta {
   font-size: var(--text-2xs);
-  color: var(--gray-400);
+  color: var(--text-muted);
   display: flex;
   align-items: center;
   gap: 7px;
@@ -825,7 +826,7 @@ input[type='checkbox'] {
 }
 .price-label {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin-right: 3px;
 }
 .price-main {
@@ -835,7 +836,7 @@ input[type='checkbox'] {
 }
 .price-extra {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .match-box {
   border-radius: var(--radius-sm);
@@ -851,22 +852,22 @@ input[type='checkbox'] {
 }
 .match-title {
   font-size: var(--text-2xs);
-  color: var(--lime-700);
+  color: var(--lime-800);
   font-weight: 600;
   display: flex;
   align-items: center;
   gap: 6px;
 }
 .match-box.review .match-title {
-  color: var(--amber-500);
+  color: var(--amber-700);
 }
 .match-box.ineligible .match-title {
-  color: var(--red-500);
+  color: var(--red-700);
 }
 .match-box p {
   font-size: var(--text-2xs);
   line-height: 1.7;
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin: 5px 0 0;
 }
 .card-bottom {
@@ -877,21 +878,21 @@ input[type='checkbox'] {
   align-items: center;
   justify-content: space-between;
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .card-bottom strong {
   font-weight: 500;
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .card-bottom .urgent {
-  color: var(--amber-500);
+  color: var(--amber-700);
 }
 .card-bottom button {
   border: 0;
   background: none;
   padding: 0;
   font-size: var(--text-2xs);
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .empty {
   grid-column: 1/-1;
@@ -911,7 +912,7 @@ input[type='checkbox'] {
 }
 .empty p {
   font-size: var(--text-sm);
-  color: var(--gray-500);
+  color: var(--text-muted);
   line-height: 1.9;
 }
 .empty button {
@@ -923,7 +924,7 @@ input[type='checkbox'] {
   align-items: center;
   justify-content: center;
   margin: 28px 0;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .result-footer p {
   font-size: var(--text-2xs);
@@ -942,20 +943,20 @@ input[type='checkbox'] {
   margin-top: 35px;
   padding: 26px 0 30px;
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .footer-brand {
   font-size: var(--text-lg);
   letter-spacing: -1px;
   text-decoration: none;
   font-weight: 700;
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .footer button {
   margin-left: auto;
   background: none;
   border: 0;
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-size: var(--text-2xs);
 }
 .footer span {
@@ -1017,7 +1018,7 @@ dialog::backdrop {
   flex-shrink: 0;
 }
 .dialog-description {
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-size: var(--text-sm);
   line-height: 1.8;
   margin: 10px 0 22px;
@@ -1049,7 +1050,7 @@ dialog::backdrop {
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   cursor: pointer;
 }
 .choice input:checked + span {
@@ -1068,7 +1069,7 @@ dialog::backdrop {
 }
 .form-grid label {
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .form-grid input,
 .form-grid select {
@@ -1085,7 +1086,7 @@ dialog::backdrop {
 }
 .helper {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   line-height: 1.8;
 }
 .form-actions {
@@ -1100,12 +1101,12 @@ dialog::backdrop {
   padding: 11px 16px;
   border-radius: var(--radius-md);
   font-size: var(--text-sm);
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .danger {
   background: none;
   border: 0;
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-size: var(--text-2xs);
   padding: 10px 0;
 }
@@ -1119,11 +1120,11 @@ dialog::backdrop {
 .privacy-row p {
   font-size: var(--text-2xs);
   line-height: 1.7;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .form-error {
   font-size: var(--text-sm);
-  color: var(--red-500);
+  color: var(--red-700);
   margin: 12px 0;
 }
 .detail-grid {
@@ -1143,7 +1144,7 @@ dialog::backdrop {
 .detail-item span {
   display: block;
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin-bottom: 7px;
 }
 .detail-item strong {
@@ -1161,7 +1162,7 @@ dialog::backdrop {
 .detail-section li {
   font-size: var(--text-sm);
   line-height: 1.9;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .detail-section ul {
   padding-left: 17px;
@@ -1171,7 +1172,7 @@ dialog::backdrop {
   padding: 13px;
   border-radius: var(--radius-md);
   font-size: var(--text-xs);
-  color: var(--amber-500);
+  color: var(--amber-700);
   line-height: 1.8;
 }
 .detail-actions {
@@ -1198,22 +1199,22 @@ dialog::backdrop {
   line-height: 1.7;
 }
 .source-table th {
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-weight: 500;
   background: var(--green-50);
 }
 .source-table small {
   display: block;
-  color: var(--gray-500);
+  color: var(--text-muted);
   font-size: var(--text-2xs);
 }
 .source-table a {
-  color: var(--lime-700);
+  color: var(--lime-800);
 }
 .source-intro {
   font-size: var(--text-sm);
   line-height: 1.9;
-  color: var(--gray-500);
+  color: var(--text-muted);
   margin: 16px 0;
 }
 .source-actions {
@@ -1225,7 +1226,7 @@ dialog::backdrop {
   padding: 13px 0;
   border-bottom: 1px solid var(--line);
   font-size: var(--text-xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
   line-height: 1.9;
 }
 .run strong {
@@ -1234,7 +1235,7 @@ dialog::backdrop {
 }
 .run small {
   display: block;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .section-subtitle {
   font-size: var(--text-lg);
@@ -1274,7 +1275,7 @@ dialog::backdrop {
   text-align: center;
   font-size: var(--text-2xs);
   padding: 11px;
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .calendar-day {
   min-height: 105px;
@@ -1286,7 +1287,7 @@ dialog::backdrop {
 }
 .calendar-day > span {
   font-size: var(--text-2xs);
-  color: var(--gray-500);
+  color: var(--text-muted);
 }
 .calendar-day.today-cell {
   background: var(--lime-50);
@@ -1307,7 +1308,7 @@ dialog::backdrop {
   margin-top: 5px;
   padding: 4px 5px;
   background: var(--green-100);
-  color: var(--lime-700);
+  color: var(--lime-800);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1315,7 +1316,7 @@ dialog::backdrop {
 }
 .calendar-event.end {
   background: var(--amber-50);
-  color: var(--amber-500);
+  color: var(--amber-700);
 }
 .calendar-empty {
   background: var(--gray-50);
@@ -1948,6 +1949,6 @@ dialog::backdrop {
 .price-main.unknown {
   font-size: var(--text-md);
   font-weight: 600;
-  color: var(--gray-400);
+  color: var(--text-muted);
   letter-spacing: 0;
 }

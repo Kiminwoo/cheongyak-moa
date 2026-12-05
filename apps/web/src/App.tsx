@@ -656,7 +656,7 @@ export default function App({
         </Modal>
       )}
       {detail && (
-        <Modal onClose={closeModal} label="청약 공고 상세">
+        <Modal onClose={closeModal} label="청약 공고 상세" variant="sheet">
           <NoticeDetail
             readOnly={readOnly || !!archived}
             notice={detail}
