@@ -10,20 +10,38 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Print robots and list tables
+      - name: Print scripts and detail structure
         run: |
           ua='cheongyak-moa-probe/1.0 (+https://github.com/Kiminwoo/cheongyak-moa)'
-          for r in https://www.bmc.busan.kr/robots.txt https://apply.bmc.busan.kr/robots.txt https://www.umca.co.kr/robots.txt https://www.dudc.or.kr/robots.txt https://www.jbdc.co.kr/robots.txt https://www.jndc.co.kr/robots.txt https://www.cbdc.co.kr/robots.txt https://www.cndc.kr/robots.txt https://www.gwd.go.kr/robots.txt https://www.gh.or.kr/robots.txt https://www.khug.or.kr/robots.txt; do
-            echo "##### $r"; curl -sS -m 20 -A "$ua" "$r" | head -40; echo; sleep 1
-          done
-          for u in 'https://apply.bmc.busan.kr/smw/smw113020/selectPbancRentHouseList.do' 'https://www.umca.co.kr/umca/bbs/list.do?bbsId=BBS_0000000000000004&mId=001001004000000000' 'https://www.dudc.or.kr/' 'https://www.gndc.co.kr/' 'https://www.dcco.kr/'; do
-            echo "##### $u"
-            curl -sS -m 25 -A "$ua" "$u" | python3 -c "
+          echo '##### BMC inline scripts'
+          curl -sS -m 25 -A "$ua" 'https://apply.bmc.busan.kr/smw/smw113020/selectPbancRentHouseList.do' > bmc.html
+          python3 - <<'PY'
+          import re
+          h=open('bmc.html',encoding='utf-8',errors='replace').read()
+          for s in re.findall(r'(?s)<script[^>]*>(.*?)</script>',h):
+              if re.search(r'pbanc|\.do|page',s,re.I): print(s[:4000]); print('-----')
+          print('SRC', re.findall(r'<script[^>]+src="([^"]+)"',h))
+          print('FORMS', re.findall(r'(?s)<form.*?</form>',h)[:3])
+          print('MENU', sorted(set(re.findall(r'(/smw/[^"\']+\.do)',h))))
+          PY
+          sleep 2
+          echo '##### UMCA detail'
+          curl -sS -m 25 -A "$ua" 'https://www.umca.co.kr/umca/bbs/view.do?mId=001001004000000000&bbsId=BBS_0000000000000004&dataId=4645' | python3 -c "
           import sys,re
           h=sys.stdin.read()
           h=re.sub(r'(?s)<script.*?</script>|<style.*?</style>','',h)
-          t=re.findall(r'(?s)<table.*?</table>',h)
-          print('\n'.join(x[:6000] for x in t[:3]) if t else '\n'.join(sorted(set(re.findall(r'href=\"([^\"]*(?:bbs|board|notice|gonggo|list)[^\"]*)\"',h)))[:80]))
+          m=re.search(r'(?s)<table.*?</table>',h)
+          print(m.group(0)[:5000] if m else h[:3000])
+          "
+          sleep 2
+          for id in 0000006190 0000006199 0000006202 0000006203 0000006239 0000006247; do
+            echo "##### GNDC $id"
+            curl -sS -m 25 -A "$ua" "https://www.gndc.co.kr/boardlist.do?seqId=$id" | python3 -c "
+          import sys,re
+          h=sys.stdin.read()
+          print(re.findall(r'<title>(.*?)</title>',h), re.findall(r'<h[23][^>]*>(.*?)</h[23]>',h)[:4])
+          m=re.search(r'(?s)<tbody.*?</tbody>',h)
+          print(m.group(0)[:1500] if m else '')
           "
             sleep 2
           done
