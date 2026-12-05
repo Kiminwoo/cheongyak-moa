@@ -3,9 +3,14 @@ name: Daily housing data refresh
 # 매일 오전 8시 37분(한국시간, UTC 23:37)에 공고를 수집해 공개 사본을 main에 발행합니다.
 # main 변경은 연결된 Vercel 프로젝트가 자동 배포합니다.
 # 정각(특히 UTC 00시)은 혼잡해 예약 실행이 몇 시간 밀리거나 건너뛰어질 수 있어 정각을 피합니다.
+# GitHub 예약 실행이 5~23시간 밀린 적이 있어 10:07·12:17·15:47(한국시간)에 예비 예약을 둡니다.
+# 예비 예약은 오늘 사본이 이미 발행됐으면 설치 전에 바로 끝나고, 앞선 실행이 실패했으면 다시 수집합니다.
 on:
   schedule:
     - cron: '37 23 * * *'
+    - cron: '7 1 * * *'
+    - cron: '17 3 * * *'
+    - cron: '47 6 * * *'
   workflow_dispatch:
 
 permissions:
@@ -24,16 +29,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Check whether today's snapshot is already published
+        id: due
+        run: node scripts/refresh-due.mjs
       - name: Install dependencies
+        if: steps.due.outputs.due == 'true'
         run: npm ci
       - name: Build collector
+        if: steps.due.outputs.due == 'true'
         run: npm run build:api
       - name: Collect, validate and publish snapshot
+        if: steps.due.outputs.due == 'true'
         run: npm run data:cloud
         env:
           APPLYHOME_SERVICE_KEY: ${{ secrets.APPLYHOME_SERVICE_KEY }}
           LH_SERVICE_KEY: ${{ secrets.LH_SERVICE_KEY }}
           MYHOME_SERVICE_KEY: ${{ secrets.MYHOME_SERVICE_KEY }}
           APPLYHOME_RESULTS_SERVICE_KEY: ${{ secrets.APPLYHOME_RESULTS_SERVICE_KEY }}
+          # 인천도시공사 API(15149725). 시크릿이 없거나 실패해도 다른 출처 발행은 막지 않습니다.
+          IH_SERVICE_KEY: ${{ secrets.IH_SERVICE_KEY }}
           # 저장소 기본 토큰으로 공개 사본 파일 하나만 갱신합니다.
           GITHUB_PUBLISH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
