@@ -23,6 +23,14 @@ export const SEOUL_YOUTH_COVERAGE: UnitSpec = {
   implemented: true,
   scope: '최근 약 3개월(100건) 목록 · 공공(SH)·민간 청년안심주택 · 임대료는 첨부 공고문 확인',
 };
+export const BMC_COVERAGE: UnitSpec = {
+  sourceId: 'local',
+  unit: 'bmc-apply',
+  label: '부산도시공사 BMC청약센터 임대공고',
+  channel: 'web',
+  implemented: true,
+  scope: '청약공고 임대주택 목록 최근 10건 · 게시일·마감일·상태 · 접수 시작일과 금액은 공고문 확인',
+};
 export const LH_CATEGORIES = ['05', '06', '13', '39'] as const;
 export const COVERAGE_UNITS: UnitSpec[] = [
   ...HOME_OPERATIONS.map(([operation, , label]) => ({
@@ -53,6 +61,7 @@ export const COVERAGE_UNITS: UnitSpec[] = [
   ),
   IH_COVERAGE,
   SEOUL_YOUTH_COVERAGE,
+  BMC_COVERAGE,
   ...(['sh', 'gh'] as const).map((sourceId) => ({
     sourceId,
     unit: 'official-board',

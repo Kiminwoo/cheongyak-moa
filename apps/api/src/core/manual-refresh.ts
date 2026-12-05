@@ -80,7 +80,12 @@ export async function refreshLocalData(
   await run('마이홈 공공주택 공고 조회', async () => {
     report(
       '마이홈',
-      await collectLocal(store, { ...request, includeIh: false, includeSeoulYouth: true }),
+      await collectLocal(store, {
+        ...request,
+        includeIh: false,
+        includeSeoulYouth: true,
+        includeBmc: true,
+      }),
     );
   });
   await run('SH·GH 공식 게시판 조회', async () => {

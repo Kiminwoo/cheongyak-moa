@@ -28,7 +28,11 @@ try {
   for (const r of results) console.log(`${r.source}: ${r.status} · ${r.count}건 · ${r.message}`);
   if (results.some((r) => r.status === 'failed' || (includeClosed && r.status === 'unconfigured')))
     process.exitCode = 1;
-  for (const result of await collectLocal(store, { ...options, includeSeoulYouth: true })) {
+  for (const result of await collectLocal(store, {
+    ...options,
+    includeSeoulYouth: true,
+    includeBmc: true,
+  })) {
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
     if (result.status === 'failed' || (includeClosed && result.status === 'unconfigured'))
       process.exitCode = 1;

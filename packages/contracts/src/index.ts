@@ -68,7 +68,7 @@ export interface AptResults {
 export interface Notice {
   aptResults?: AptResults;
   issuerName?: string;
-  provider?: 'myhome' | 'sh-board' | 'gh-board' | 'ih-api' | 'seoul-youth';
+  provider?: 'myhome' | 'sh-board' | 'gh-board' | 'ih-api' | 'seoul-youth' | 'bmc-apply';
   publicationDate?: string;
   withdrawnFromProvider?: boolean;
   pricing?: {

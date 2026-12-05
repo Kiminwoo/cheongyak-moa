@@ -19,6 +19,8 @@ import { boardIdentity } from './board-collectors.js';
 import { COVERAGE_UNITS } from './coverage.js';
 import { collectIH } from './ih-collector.js';
 import { collectSeoulYouth } from './seoul-youth.js';
+import { collectBmc } from './bmc-collector.js';
+import type { BoardFetch } from './board-http.js';
 
 interface LocalCollectionOptions {
   env?: Environment;
@@ -29,6 +31,8 @@ interface LocalCollectionOptions {
   includeClosed?: boolean;
   includeIh?: boolean;
   includeSeoulYouth?: boolean;
+  includeBmc?: boolean;
+  boardFetch?: BoardFetch;
 }
 
 export async function collectLocal(
@@ -38,6 +42,8 @@ export async function collectLocal(
   const results: CollectionResult[] = [];
   for (const feed of MYHOME_FEEDS) results.push(...(await collectMyhomeFeed(store, feed, options)));
   if (options.includeSeoulYouth) results.push(...(await collectSeoulYouth(store, options)));
+  if (options.includeBmc)
+    results.push(...(await collectBmc(store, { ...options, fetchFn: options.boardFetch })));
   if (options.includeIh !== false && (options.env ?? process.env).IH_SERVICE_KEY?.trim())
     results.push(...(await collectIH(store, options)));
   return results;
