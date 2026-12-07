@@ -13,33 +13,16 @@ jobs:
         run: |
           ua='cheongyak-moa-probe/1.0 (+https://github.com/Kiminwoo/cheongyak-moa)'
           get() { curl -sS -L -m 25 -A "$ua" "$1"; sleep 2; }
-          echo '##### umca list table'
-          get 'https://www.umca.co.kr/umca/contents.do?mId=001001004000000000' > u.html
+          echo '##### cbdc robots'; get 'https://www.cbdc.co.kr/robots.txt'
+          echo '##### cbdc list'
+          get 'https://www.cbdc.co.kr/zboard/list.do?lmCode=BBSMSTR_000000000028' > c.html
           python3 - <<'PY'
           import re
-          h=open('u.html',encoding='utf-8',errors='replace').read()
+          h=open('c.html',encoding='utf-8',errors='replace').read()
           i=h.find('<table'); j=h.find('</table>',i)
-          print(h[i:min(j+8,i+6000)])
-          ids=re.findall(r'dataId=(\d+)',h); print('IDS',ids[:12])
-          open('first','w').write(ids[0] if ids else '')
-          print('PAGING', re.findall(r'(?s)<div[^>]*paging[^>]*>.{0,800}',h)[:1])
+          print(h[i:min(j+8,i+5000)])
+          print('NAV', re.findall(r'(?s)<div[^>]*pag[^>]*>.{0,600}',h)[:1])
           PY
-          id=$(cat first)
-          echo '##### umca view'
-          get "https://www.umca.co.kr/umca/bbs/view.do?mId=001001004000000000&bbsId=BBS_0000000000000004&dataId=$id" > v.html
-          python3 - <<'PY'
-          import re
-          h=open('v.html',encoding='utf-8',errors='replace').read()
-          h=re.sub(r'(?s)<script.*?</script>|<style.*?</style>','',h)
-          i=h.find('<table'); print(h[i:i+5000] if i>=0 else h[:3000])
-          PY
-          echo '##### gndc scripts'
-          get 'https://www.gndc.co.kr/boardlist.do?seqId=0000006202' > g.html
-          grep -oE "(url|action|\.ajax|\.post|\.get|location\.href)[^;]{0,200}" g.html | head -40
-          grep -oE '<form[^>]*>' g.html | head
-          echo '##### jbdc home'
-          get 'https://www.jbdc.co.kr/' > j.html
-          head -c 1500 j.html; echo
-          grep -oE "(href|src|url)[=:] *['\"][^'\"]{0,150}" j.html | head -60
-          echo '##### jbdc robots'; get 'https://www.jbdc.co.kr/robots.txt' | head -20
-          echo '##### gndc robots'; get 'https://www.gndc.co.kr/robots.txt' | head -20
+          echo '##### jbdc index'
+          get 'https://www.jbdc.co.kr/index.do' > j.html
+          grep -oE "href=['\"][^'\"]{0,150}['\"][^>]*>[^<]{0,40}" j.html | grep -iE "공고|분양|임대|board|bbs" | head -40
