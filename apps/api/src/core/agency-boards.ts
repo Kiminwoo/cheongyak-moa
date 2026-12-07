@@ -1,0 +1,326 @@
+import { Window } from 'happy-dom';
+import { isRecord } from '@cheongyak-moa/contracts';
+import type { CollectionResult, HousingType, Notice } from '@cheongyak-moa/contracts';
+import { dateOnly, koreaToday } from '@cheongyak-moa/domain';
+import type { Store } from './store.js';
+import { inspectNotice } from './data-quality.js';
+import type { UnitSpec } from './coverage.js';
+import { BOARD_AGENT, boardError, robotsAllows } from './board-http.js';
+import type { BoardFetch } from './board-http.js';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// 마이홈 공급기관 집계(2026-12-07)에 나오지 않는 지방 공사의 공식 게시판입니다.
+// 세 곳 모두 robots.txt가 일반 수집기에 게시판 경로를 허용합니다(2026-12-07 확인).
+// 목록과 상세 본문 모두 접수 일정이 없어(첨부 공고문 참고) 목록 1쪽만 읽습니다.
+// 일정이 없으므로 게시 후 45일 동안만 진행 중으로 보고, 이후에는 진행 목록에서 내립니다.
+interface AgencyBoard {
+  /** 구분 열(분양/임대)이 없을 때 쓰는 유형입니다. */
+  type: HousingType;
+  label: string;
+  listUrl: string;
+  /** 목록 링크(href)에서 글 번호를 꺼냅니다. */
+  idFrom: (href: string) => string | null;
+  /** 글 하나를 GET으로 열 수 있는 주소입니다. 폼 POST로만 열리면 목록 주소를 씁니다. */
+  detailUrl: (id: string) => string;
+}
+export interface AgencyOrg {
+  key: 'umca' | 'cbdc' | 'jbdc';
+  issuer: string;
+  region: string;
+  robotsUrl: string;
+  coverage: UnitSpec;
+  boards: AgencyBoard[];
+}
+
+const queryId = (base: string, name: string) => (href: string) => {
+  try {
+    return new URL(href.replace(/&amp;/g, '&'), base).searchParams.get(name);
+  } catch {
+    return null;
+  }
+};
+const UMCA_BASE = 'https://www.umca.co.kr/umca';
+const umcaBoard = (type: HousingType, label: string, mId: string, bbsId: string) => ({
+  type,
+  label,
+  listUrl: `${UMCA_BASE}/contents.do?mId=${mId}`,
+  idFrom: queryId(`${UMCA_BASE}/bbs/`, 'dataId'),
+  detailUrl: (id: string) => `${UMCA_BASE}/bbs/view.do?mId=${mId}&bbsId=${bbsId}&dataId=${id}`,
+});
+const CBDC_BOARD = 'BBSMSTR_000000000028';
+const JBDC_LIST = 'https://www.jbdc.co.kr/sale_lease/sale_lease.do';
+const coverage = (unit: string, label: string, scope: string): UnitSpec => ({
+  sourceId: 'local',
+  unit,
+  label,
+  channel: 'web',
+  implemented: true,
+  scope: `${scope} · 목록 1쪽의 주택 모집 공고만 · 접수 일정·금액은 첨부 공고문 확인`,
+  optionalForSnapshot: true,
+});
+
+export const AGENCY_ORGS: AgencyOrg[] = [
+  {
+    key: 'umca',
+    issuer: '울산도시공사',
+    region: '울산',
+    robotsUrl: 'https://www.umca.co.kr/robots.txt',
+    coverage: coverage('umca-board', '울산도시공사 임대·분양공고 게시판', '임대공고·분양공고'),
+    boards: [
+      umcaBoard('rental', '임대공고', '001001004000000000', 'BBS_0000000000000004'),
+      umcaBoard('sale', '분양공고', '001001003000000000', 'BBS_0000000000000003'),
+    ],
+  },
+  {
+    key: 'cbdc',
+    issuer: '충북개발공사',
+    region: '충북',
+    robotsUrl: 'https://www.cbdc.co.kr/robots.txt',
+    coverage: coverage('cbdc-board', '충북개발공사 분양공고 게시판', '분양공고(용지 공고 제외)'),
+    boards: [
+      {
+        type: 'sale',
+        label: '분양공고',
+        listUrl: `https://www.cbdc.co.kr/zboard/list.do?lmCode=${CBDC_BOARD}`,
+        idFrom: queryId('https://www.cbdc.co.kr/zboard/', 'pd_pkid'),
+        detailUrl: (id: string) =>
+          `https://www.cbdc.co.kr/zboard/read.do?lmCode=${CBDC_BOARD}&pd_pkid=${id}`,
+      },
+    ],
+  },
+  {
+    key: 'jbdc',
+    issuer: '전북개발공사',
+    region: '전북',
+    robotsUrl: 'https://www.jbdc.co.kr/robots.txt',
+    coverage: coverage('jbdc-board', '전북개발공사 분양임대소식 게시판', '분양임대소식'),
+    boards: [
+      {
+        type: 'rental',
+        label: '분양임대소식',
+        listUrl: JBDC_LIST,
+        idFrom: (href: string) => /setView\('(\d+)'\)/.exec(href)?.[1] ?? null,
+        detailUrl: () => JBDC_LIST,
+      },
+    ],
+  },
+];
+export const AGENCY_BOARD_COVERAGE = AGENCY_ORGS.map((org) => org.coverage);
+
+/** 일정이 없는 게시판 공고를 진행 중으로 보는 기간(게시일 기준)입니다. */
+export const AGENCY_ACTIVE_DAYS = 45;
+const clean = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim();
+
+export interface AgencyRow {
+  id: string;
+  title: string;
+  posted: string;
+  /** 구분 열 값(분양·임대)입니다. 없으면 빈 문자열입니다. */
+  category: string;
+}
+
+/** 모집 공고로 보이는 제목만 남깁니다. 결과·종료·용지·상가 공고와 안내문은 뺍니다. */
+export function agencyRecruitment(title: string): boolean {
+  return (
+    /(입주자|입주\s*대상자|임차인|세입자)\s*(추가\s*|수시\s*)?모집|모집\s*(재)?공고|공급\s*공고|분양\s*공고/.test(
+      title,
+    ) &&
+    !/결과|종료|마감|추첨|당첨|발표|공지|안내|용지|택지|토지|필지|산업|상가|점포|사무실|매각|채용|입찰|변경|정정|연기|위원/.test(
+      title,
+    )
+  );
+}
+
+const DATE_HEADER = /^(작성|등록)일(자)?$/;
+/** 게시판 목록 표(제목·작성일/등록일)에서 글 번호·제목·날짜를 읽습니다. 고정 공지와 겹치는 글은 한 번만 셉니다. */
+export function parseAgencyList(html: string, board: Pick<AgencyBoard, 'idFrom'>): AgencyRow[] {
+  const window = new Window({
+    settings: {
+      enableJavaScriptEvaluation: false,
+      disableJavaScriptFileLoading: true,
+      disableCSSFileLoading: true,
+      disableIframePageLoading: true,
+      enableImageFileLoading: false,
+    },
+  });
+  try {
+    window.document.body.innerHTML = html;
+    const tables = [...window.document.querySelectorAll('table')].map((table) => ({
+      table,
+      headers: [...table.querySelectorAll('thead th')].map((th) => clean(th.textContent)),
+    }));
+    const found = tables.find(
+      ({ headers }) => headers.includes('제목') && headers.some((name) => DATE_HEADER.test(name)),
+    );
+    if (!found) throw boardError('parser_changed', '게시판 목록 구조를 확인하지 못했습니다.');
+    const { table, headers } = found;
+    const dateColumn = headers.findIndex((name) => DATE_HEADER.test(name));
+    const categoryColumn = headers.indexOf('구분');
+    const rows = new Map<string, AgencyRow>();
+    for (const row of table.querySelectorAll('tr')) {
+      if (row.querySelector('th')) continue;
+      const cells = [...row.querySelectorAll('td')];
+      if (cells.length <= 1) continue;
+      const anchor = [...row.querySelectorAll('a')].find((item) =>
+        board.idFrom(item.getAttribute('href') ?? ''),
+      );
+      if (!anchor) throw boardError('parser_changed', '게시판 글의 식별자를 찾지 못했습니다.');
+      const id = board.idFrom(anchor.getAttribute('href') ?? '') ?? '';
+      const posted = dateOnly(clean(cells[dateColumn]?.textContent));
+      if (!/^\d{1,12}$/.test(id) || !posted)
+        throw boardError('parser_changed', '게시판 글 번호 또는 작성일 형식이 예상과 다릅니다.');
+      rows.set(id, {
+        id,
+        title: clean(anchor.textContent),
+        posted,
+        category: categoryColumn >= 0 ? clean(cells[categoryColumn]?.textContent) : '',
+      });
+    }
+    return [...rows.values()];
+  } finally {
+    void window.happyDOM.close();
+  }
+}
+
+export function daysBefore(today: string, days: number): string {
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
+}
+
+export function normalizeAgency(org: AgencyOrg, board: AgencyBoard, row: AgencyRow): Notice {
+  const type: HousingType = /분양/.test(row.category)
+    ? 'sale'
+    : /임대/.test(row.category)
+      ? 'rental'
+      : board.type;
+  const notice: Notice = {
+    id: `${org.key}:${row.id}`,
+    externalId: row.id,
+    sourceId: 'local',
+    source: org.issuer,
+    issuerName: org.issuer,
+    provider: 'agency-board',
+    title: row.title,
+    region: org.region,
+    city: '',
+    address: '',
+    type,
+    subtype: `${row.category || board.label} · ${org.issuer} 게시판`,
+    isDemo: false,
+    rulesComplete: false,
+    rules: [],
+    priceWon: null,
+    depositWon: null,
+    monthlyWon: null,
+    area: null,
+    areaBasis: null,
+    priceBasis: `${org.issuer} 게시판에는 금액이 없습니다 · 첨부 공고문 확인`,
+    description: `${org.issuer} 공식 게시판 공고입니다. 게시판에는 접수 일정이 없습니다. 일정·금액·자격은 첨부 공고문을 확인해 주세요.`,
+    announced: row.posted,
+    publicationDate: row.posted,
+    starts: null,
+    deadline: null,
+    schedules: [],
+    winnerDate: null,
+    units: null,
+    sourceUrl: board.detailUrl(row.id),
+    sourceStatus: null,
+    cancelled: /취소|철회/.test(row.title),
+    provenance: { method: 'web', reviewStatus: 'unverified' },
+  };
+  return { ...notice, quality: inspectNotice(notice) };
+}
+
+async function collectOrg(
+  store: Store,
+  org: AgencyOrg,
+  { fetchFn, rawDir, today }: { fetchFn: BoardFetch; rawDir: string; today: string },
+): Promise<CollectionResult> {
+  const { sourceId: source, unit } = org.coverage;
+  store.beginUnit(org.coverage);
+  const run = store.beginRun(source, 'web');
+  const get = async (url: string) => {
+    const response = await fetchFn(new URL(url), {
+      headers: { 'User-Agent': BOARD_AGENT, Accept: 'text/html,text/plain' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw boardError('http_error', `${org.issuer} 응답 HTTP ${response.status}`);
+    return response.text();
+  };
+  let fetched = 0;
+  try {
+    const robots = await get(org.robotsUrl);
+    for (const board of org.boards)
+      if (!robotsAllows(robots, new URL(board.listUrl).pathname))
+        throw boardError(
+          'robots_blocked',
+          `${org.issuer} 접근 정책이 게시판 수집을 허용하지 않습니다.`,
+        );
+    const folder = join(rawDir, org.key, String(run));
+    mkdirSync(folder, { recursive: true });
+    const recent = daysBefore(today, AGENCY_ACTIVE_DAYS);
+    const listed: Notice[] = [];
+    for (const [index, board] of org.boards.entries()) {
+      const html = await get(board.listUrl);
+      writeFileSync(join(folder, `list-${index}.html`), html);
+      const rows = parseAgencyList(html, board);
+      fetched += rows.length;
+      for (const row of rows)
+        if (agencyRecruitment(row.title)) listed.push(normalizeAgency(org, board, row));
+    }
+    const active = listed.filter(
+      (notice) => !notice.cancelled && (notice.announced ?? '') >= recent,
+    );
+    const activeIds = new Set(active.map((notice) => notice.id));
+    let changes = 0;
+    const message = `${org.issuer} 게시판 · 최근 ${AGENCY_ACTIVE_DAYS}일 모집 공고 ${active.length}건 · 목록 ${fetched}건 확인 · 일정·금액은 공고문 확인`;
+    store.transaction(() => {
+      const existing = new Map(store.all().map((notice) => [notice.id, notice]));
+      for (const notice of active) changes += Number(store.writeNotice(notice));
+      // 목록에서 빠졌거나 게시 후 45일이 지난 글은 진행 목록에서 내립니다.
+      for (const prior of existing.values())
+        if (
+          prior.provider === 'agency-board' &&
+          prior.id.startsWith(`${org.key}:`) &&
+          !prior.withdrawnFromProvider &&
+          !activeIds.has(prior.id)
+        ) {
+          const { favorite, version, updatedAt, lastSeenAt, ...body } = prior;
+          changes += Number(store.writeNotice({ ...body, withdrawnFromProvider: true }));
+        }
+      store.finishUnit(source, unit, 'success', fetched, active.length, null);
+      store.finishRun(run, 'success', active.length, message);
+    });
+    return { source, status: 'success', count: active.length, changes, message };
+  } catch (error) {
+    const code =
+      isRecord(error) && typeof error.publicCode === 'string' ? error.publicCode : 'timeout';
+    const message = `${org.issuer} 게시판 수집 실패(${code}) · 기존 자료 유지`;
+    store.finishUnit(source, unit, 'failed', fetched, 0, code);
+    store.finishRun(run, 'failed', 0, message, 0, code);
+    return { source, status: 'failed', count: 0, code, message };
+  }
+}
+
+export async function collectAgencyBoards(
+  store: Store,
+  {
+    fetchFn = fetch,
+    rawDir = 'data/raw',
+    today = koreaToday(),
+    onlyFailed = false,
+  }: { fetchFn?: BoardFetch; rawDir?: string; today?: string; onlyFailed?: boolean } = {},
+): Promise<CollectionResult[]> {
+  const results: CollectionResult[] = [];
+  for (const org of AGENCY_ORGS) {
+    const previous = store
+      .coverage()
+      .find((e) => e.sourceId === org.coverage.sourceId && e.unit === org.coverage.unit);
+    if (onlyFailed && previous?.status !== 'failed') continue;
+    results.push(await collectOrg(store, org, { fetchFn, rawDir, today }));
+  }
+  return results;
+}
