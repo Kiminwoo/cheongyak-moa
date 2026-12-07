@@ -237,6 +237,7 @@ export async function collectAptResults(
   let updated = 0,
     empty = 0,
     failed = 0;
+  let reason: string | null = null;
   for (const notice of candidates) {
     try {
       const [house, announcement, extra] = notice.externalId.split(':');
@@ -276,6 +277,10 @@ export async function collectAptResults(
       updated++;
     } catch (error) {
       failed++;
+      reason ??=
+        isRecord(error) && typeof error.publicCode === 'string'
+          ? error.publicCode
+          : 'invalid_response';
       if (
         isRecord(error) &&
         ['authentication', 'network_denied', 'timeout'].includes(String(error.publicCode))
@@ -284,7 +289,7 @@ export async function collectAptResults(
     }
   }
   const unqueried = candidates.length - updated - failed - empty;
-  const message = `청약홈 APT 결과 · 반영 ${updated}건 · 미제공 ${empty}건 · 실패 ${failed}건 · 미조회 ${unqueried}건`;
-  store.finishRun(run, failed ? 'failed' : 'success', updated, message);
-  return { updated, empty, failed, unqueried, message };
+  const message = `청약홈 APT 결과 · 반영 ${updated}건 · 미제공 ${empty}건 · 실패 ${failed}건${reason ? `(${reason})` : ''} · 미조회 ${unqueried}건`;
+  store.finishRun(run, failed ? 'failed' : 'success', updated, message, 0, reason);
+  return { updated, empty, failed, unqueried, reason, message };
 }

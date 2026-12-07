@@ -74,6 +74,9 @@ test('청약 결과는 마감 APT에 묶여 공개 사본에 포함되고 불일
   assert.equal(result.aptResults?.scores[0].average, '55.50');
   assert.equal(result.aptResults?.special[0].local, '0');
   mismatch = true;
-  assert.equal((await collectAptResults(store, options)).failed, 1);
+  const mismatched = await collectAptResults(store, options);
+  assert.equal(mismatched.failed, 1);
+  assert.equal(mismatched.reason, 'invalid_response');
+  assert.match(mismatched.message, /실패 1건\(invalid_response\)/);
   assert.deepEqual(store.get(archived.id)?.aptResults, result.aptResults);
 });
