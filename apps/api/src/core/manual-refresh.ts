@@ -82,9 +82,11 @@ export async function refreshLocalData(
       '마이홈',
       await collectLocal(store, {
         ...request,
+        boardFetch,
         includeIh: false,
         includeSeoulYouth: true,
         includeBmc: true,
+        includeAgencyBoards: true,
       }),
     );
   });

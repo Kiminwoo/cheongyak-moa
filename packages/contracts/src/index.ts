@@ -69,7 +69,14 @@ export interface Notice {
   aptResults?: AptResults;
   issuerName?: string;
   provider?:
-    'myhome' | 'sh-board' | 'gh-board' | 'ih-api' | 'hug-api' | 'seoul-youth' | 'bmc-apply';
+    | 'myhome'
+    | 'sh-board'
+    | 'gh-board'
+    | 'ih-api'
+    | 'hug-api'
+    | 'seoul-youth'
+    | 'bmc-apply'
+    | 'agency-board';
   publicationDate?: string;
   withdrawnFromProvider?: boolean;
   pricing?: {

@@ -1,6 +1,7 @@
 import type { CoverageUnit } from '@cheongyak-moa/contracts';
 import { HOME_OPERATIONS } from './normalization.js';
 import { MYHOME_FEEDS } from './myhome.js';
+import { AGENCY_BOARD_COVERAGE } from './agency-boards.js';
 
 export type UnitSpec = Pick<
   CoverageUnit,
@@ -73,6 +74,7 @@ export const COVERAGE_UNITS: UnitSpec[] = [
   HUG_COVERAGE,
   SEOUL_YOUTH_COVERAGE,
   BMC_COVERAGE,
+  ...AGENCY_BOARD_COVERAGE,
   ...(['sh', 'gh'] as const).map((sourceId) => ({
     sourceId,
     unit: 'official-board',
