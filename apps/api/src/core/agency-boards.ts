@@ -195,7 +195,10 @@ export function normalizeAgency(org: AgencyOrg, board: AgencyBoard, row: AgencyR
     ? 'sale'
     : /임대/.test(row.category)
       ? 'rental'
-      : board.type;
+      : // 분양공고 게시판에 행복주택 등 임대 모집이 함께 올라옵니다.
+        /임대|행복주택|예비입주자|주거약자/.test(row.title)
+        ? 'rental'
+        : board.type;
   const notice: Notice = {
     id: `${org.key}:${row.id}`,
     externalId: row.id,
