@@ -127,6 +127,7 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
     ],
   );
   assert.equal(calls.filter((call) => call.endsWith('/robots.txt')).length, 3);
+  assert.ok(calls.includes('www.umca.co.kr/umca/bbs/list.do'), '이동 없는 게시판 주소를 씁니다');
   const umca = store.get('umca:4645');
   assert.equal(umca?.region, '울산');
   assert.equal(umca?.type, 'rental');
