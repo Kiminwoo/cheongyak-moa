@@ -136,6 +136,7 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
   assert.equal(store.get('umca:4538'), undefined, '게시 후 45일이 지난 글은 저장하지 않습니다');
   assert.equal(store.get('umca:900'), undefined, '용지 분양공고는 뺍니다');
   assert.equal(store.get('cbdc:7801')?.region, '충북');
+  assert.equal(store.get('cbdc:7801')?.type, 'rental', '분양공고 게시판의 행복주택은 임대입니다');
   assert.equal(store.get('jbdc:16105')?.type, 'sale');
   assert.equal(store.get('jbdc:16140')?.type, 'rental');
 
