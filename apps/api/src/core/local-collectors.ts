@@ -18,6 +18,7 @@ import { saveRaw } from './ingestion.js';
 import { boardIdentity } from './board-collectors.js';
 import { COVERAGE_UNITS } from './coverage.js';
 import { collectIH } from './ih-collector.js';
+import { collectHug } from './hug-collector.js';
 import { collectSeoulYouth } from './seoul-youth.js';
 import { collectBmc } from './bmc-collector.js';
 import type { BoardFetch } from './board-http.js';
@@ -30,6 +31,7 @@ interface LocalCollectionOptions {
   onlyFailed?: boolean;
   includeClosed?: boolean;
   includeIh?: boolean;
+  includeHug?: boolean;
   includeSeoulYouth?: boolean;
   includeBmc?: boolean;
   boardFetch?: BoardFetch;
@@ -46,6 +48,9 @@ export async function collectLocal(
     results.push(...(await collectBmc(store, { ...options, fetchFn: options.boardFetch })));
   if (options.includeIh !== false && (options.env ?? process.env).IH_SERVICE_KEY?.trim())
     results.push(...(await collectIH(store, options)));
+  // HUG 키가 없으면 건너뜁니다. 실패해도 다른 출처 발행은 막지 않습니다(optionalForSnapshot).
+  if (options.includeHug !== false && (options.env ?? process.env).HUG_SERVICE_KEY?.trim())
+    results.push(...(await collectHug(store, options)));
   return results;
 }
 

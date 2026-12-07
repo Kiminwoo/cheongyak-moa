@@ -15,6 +15,16 @@ export const IH_COVERAGE: UnitSpec = {
   scope: '공고 게시일·제목·원문 링크 · 접수 일정과 금액은 원문 확인',
   optionalForSnapshot: true,
 };
+export const HUG_COVERAGE: UnitSpec = {
+  sourceId: 'local',
+  unit: 'hug-dndn-jeonse',
+  label: 'HUG 든든전세 모집공고 API',
+  channel: 'api',
+  implemented: true,
+  scope:
+    '모집 기간 중인 공고만 제공(마감 시 API에서 삭제) · 시군구·동·면적·보증금 · 정확한 주소와 자격은 공고문 확인',
+  optionalForSnapshot: true,
+};
 export const SEOUL_YOUTH_COVERAGE: UnitSpec = {
   sourceId: 'local',
   unit: 'seoul-youth-housing',
@@ -60,6 +70,7 @@ export const COVERAGE_UNITS: UnitSpec[] = [
     })),
   ),
   IH_COVERAGE,
+  HUG_COVERAGE,
   SEOUL_YOUTH_COVERAGE,
   BMC_COVERAGE,
   ...(['sh', 'gh'] as const).map((sourceId) => ({
