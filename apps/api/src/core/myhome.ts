@@ -67,6 +67,17 @@ function date(value: unknown): string | null {
   if (!parsed) throw new Error('마이홈 접수일 형식 오류');
   return parsed;
 }
+/** 응답 행의 공급기관명을 그대로 세어 마이홈이 어떤 기관 공고를 싣는지 기록합니다. */
+export function myhomeIssuerCensus(rows: Record<string, unknown>[]): Record<string, number> {
+  const counts: Record<string, number> = {};
+  for (const row of rows) {
+    const name = typeof row.suplyInsttNm === 'string' ? row.suplyInsttNm.trim() : '';
+    counts[name || '(기관명 없음)'] = (counts[name || '(기관명 없음)'] ?? 0) + 1;
+  }
+  return Object.fromEntries(
+    Object.entries(counts).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])),
+  );
+}
 export function issuerGroup(value: string): ApiSource | null {
   const name = value.replace(/[\s()㈜]/g, '');
   if (/한국토지주택공사|^LH(?:공사)?$/i.test(name)) return 'lh';

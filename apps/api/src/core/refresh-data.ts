@@ -50,6 +50,7 @@ export async function refreshData(
     includeClosed: resultsConfigured,
   }))
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
+  const myhomeIssuers: Record<string, number>[] = [];
   for (const result of await collectLocal(store, {
     rawDir,
     env,
@@ -57,8 +58,18 @@ export async function refreshData(
     includeIh: true,
     includeSeoulYouth: true,
     includeBmc: true,
-  }))
+  })) {
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
+    if (result.issuers) {
+      myhomeIssuers.push(result.issuers);
+      // 기관별 누락 측정용: 마이홈 응답에 실린 공급기관명과 행수를 그대로 남깁니다.
+      console.log(
+        `마이홈 공급기관별 행수 · ${Object.entries(result.issuers)
+          .map(([name, count]) => `${name} ${count}`)
+          .join(', ')}`,
+      );
+    }
+  }
   for (const result of await collectBoards(store, { rawDir, env }))
     console.log(
       `${result.source}/board: ${result.status} · ${result.code ?? ''} · ${result.message}`,
@@ -137,6 +148,7 @@ export async function refreshData(
         snapshotAt,
         units: coverage,
         aptResults,
+        myhomeIssuers,
         lhDetails,
         regionStats,
         marketTrades,

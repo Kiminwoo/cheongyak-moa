@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { MYHOME_FEEDS, myhomePage, normalizeMyhome, issuerGroup } from '../src/core/myhome.js';
+import {
+  MYHOME_FEEDS,
+  myhomePage,
+  normalizeMyhome,
+  issuerGroup,
+  myhomeIssuerCensus,
+} from '../src/core/myhome.js';
 import { collectLocal } from '../src/core/local-collectors.js';
 import { Store } from '../src/core/store.js';
 import { isActiveNotice, stage } from '@cheongyak-moa/domain';
@@ -49,6 +55,18 @@ test('기관명으로 SH·GH·지방공사를 분류하고 LH·민간을 임의 
   assert.equal(issuerGroup('한국토지주택공사'), 'lh');
   assert.equal(issuerGroup('민간 건설업체'), null);
   assert.throws(() => normalizeMyhome([{ ...row, suplyInsttNm: '' }]));
+});
+
+test('마이홈 응답의 공급기관명별 행수를 수집 대상 외 기관까지 센다', () => {
+  assert.deepEqual(
+    myhomeIssuerCensus([
+      { suplyInsttNm: 'LH' },
+      { suplyInsttNm: ' 대전도시공사 ' },
+      { suplyInsttNm: 'LH' },
+      {},
+    ]),
+    { LH: 2, '(기관명 없음)': 1, 대전도시공사: 1 },
+  );
 });
 
 test('단일·배열·빈 응답과 오류 코드를 구분한다', () => {
