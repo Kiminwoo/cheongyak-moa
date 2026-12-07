@@ -360,6 +360,8 @@ export interface CollectionResult {
   changes?: number;
   warnings?: number;
   code?: string;
+  /** 마이홈 목록 응답의 공급기관명별 행수(수집 대상 외 기관 포함). 기관별 누락 측정에 씁니다. */
+  issuers?: Record<string, number>;
 }
 export type FetchJSON = (
   url: URL,

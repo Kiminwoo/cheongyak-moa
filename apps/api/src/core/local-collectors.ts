@@ -10,6 +10,7 @@ import {
   applySupplement,
   lhPanId,
   lhSupplements,
+  myhomeIssuerCensus,
   myhomePage,
   normalizeMyhome,
 } from './myhome.js';
@@ -207,7 +208,9 @@ async function collectMyhomeFeed(
         );
       }
     });
-    return runs.map((run) => ({
+    const issuers = myhomeIssuerCensus(rows);
+    return runs.map((run, index) => ({
+      ...(index === 0 ? { issuers } : {}),
       source: run.source,
       status: 'success',
       count: active.filter((notice) => notice.sourceId === run.source).length,
