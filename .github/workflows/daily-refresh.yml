@@ -48,5 +48,7 @@ jobs:
           APPLYHOME_RESULTS_SERVICE_KEY: ${{ secrets.APPLYHOME_RESULTS_SERVICE_KEY }}
           # 인천도시공사 API(15149725). 시크릿이 없거나 실패해도 다른 출처 발행은 막지 않습니다.
           IH_SERVICE_KEY: ${{ secrets.IH_SERVICE_KEY }}
+          # HUG 든든전세 모집공고 API(HUG 빅데이터 개방 포털). 없거나 실패해도 다른 출처 발행은 계속합니다.
+          HUG_SERVICE_KEY: ${{ secrets.HUG_SERVICE_KEY }}
           # 저장소 기본 토큰으로 공개 사본 파일 하나만 갱신합니다.
           GITHUB_PUBLISH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
