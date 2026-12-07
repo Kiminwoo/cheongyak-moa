@@ -1,0 +1,30 @@
+name: Probe agency boards (temporary)
+on:
+  push:
+    branches: ['claude/probe-agency-boards']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Robots and homepage links
+        run: |
+          ua='cheongyak-moa-probe/1.0 (+https://github.com/Kiminwoo/cheongyak-moa)'
+          for host in www.umca.co.kr www.cbdc.co.kr www.jbdc.co.kr www.gndc.co.kr www.gbdc.co.kr; do
+            echo "########## $host robots"
+            curl -sS -m 20 -A "$ua" -w '\n[%{http_code}]\n' "https://$host/robots.txt" | head -30
+            echo "########## $host home"
+            curl -sS -L -m 25 -A "$ua" "https://$host/" | python3 -c "
+          import sys,re,html
+          h=sys.stdin.read()
+          links=re.findall(r'<a[^>]*href=\"([^\"#]+)\"[^>]*>(.*?)</a>',h,re.S)
+          seen=set()
+          for u,t in links:
+            t=re.sub(r'<[^>]+>|\s+',' ',html.unescape(t)).strip()
+            if re.search(r'임대|분양|공고|청약|모집|입주',t) and (u,t) not in seen:
+              seen.add((u,t)); print(t[:40],'|',u[:200])
+          "
+            sleep 2
+          done
