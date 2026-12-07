@@ -13,16 +13,23 @@ jobs:
         run: |
           ua='cheongyak-moa-probe/1.0 (+https://github.com/Kiminwoo/cheongyak-moa)'
           get() { curl -sS -L -m 25 -A "$ua" "$1"; sleep 2; }
-          echo '##### cbdc robots'; get 'https://www.cbdc.co.kr/robots.txt'
-          echo '##### cbdc list'
-          get 'https://www.cbdc.co.kr/zboard/list.do?lmCode=BBSMSTR_000000000028' > c.html
+          echo '##### jbdc sale_lease'
+          get 'https://www.jbdc.co.kr/sale_lease/sale_lease.do' > j.html
           python3 - <<'PY'
           import re
-          h=open('c.html',encoding='utf-8',errors='replace').read()
+          h=open('j.html',encoding='utf-8',errors='replace').read()
+          h=re.sub(r'(?s)<script.*?</script>|<style.*?</style>','',h)
           i=h.find('<table'); j=h.find('</table>',i)
-          print(h[i:min(j+8,i+5000)])
-          print('NAV', re.findall(r'(?s)<div[^>]*pag[^>]*>.{0,600}',h)[:1])
+          print(h[i:min(j+8,i+7000)] if i>=0 else 'NO TABLE '+str(len(h)))
           PY
-          echo '##### jbdc index'
-          get 'https://www.jbdc.co.kr/index.do' > j.html
-          grep -oE "href=['\"][^'\"]{0,150}['\"][^>]*>[^<]{0,40}" j.html | grep -iE "공고|분양|임대|board|bbs" | head -40
+          echo '##### cbdc read'
+          get 'https://www.cbdc.co.kr/zboard/list.do?lmCode=BBSMSTR_000000000028' > c.html
+          grep -oE 'pd_pkid=[0-9]+' c.html | head -20 | tr '\n' ' '; echo
+          id=$(grep -oE 'pd_pkid=[0-9]+' c.html | sed -n 7p | cut -d= -f2)
+          get "https://www.cbdc.co.kr/zboard/read.do?lmCode=BBSMSTR_000000000028&pd_pkid=$id" > cr.html
+          python3 - <<'PY'
+          import re
+          h=open('cr.html',encoding='utf-8',errors='replace').read()
+          h=re.sub(r'(?s)<script.*?</script>|<style.*?</style>','',h)
+          i=h.find('<table'); print(h[i:i+3000] if i>=0 else 'NO TABLE')
+          PY
