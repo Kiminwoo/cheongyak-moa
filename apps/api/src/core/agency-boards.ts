@@ -44,7 +44,8 @@ const UMCA_BASE = 'https://www.umca.co.kr/umca';
 const umcaBoard = (type: HousingType, label: string, mId: string, bbsId: string) => ({
   type,
   label,
-  listUrl: `${UMCA_BASE}/contents.do?mId=${mId}`,
+  // contents.do 메뉴 주소는 bbs/list.do로 302 이동하므로(redirect 금지) 게시판 주소를 직접 씁니다.
+  listUrl: `${UMCA_BASE}/bbs/list.do?bbsId=${bbsId}&mId=${mId}`,
   idFrom: queryId(`${UMCA_BASE}/bbs/`, 'dataId'),
   detailUrl: (id: string) => `${UMCA_BASE}/bbs/view.do?mId=${mId}&bbsId=${bbsId}&dataId=${id}`,
 });
