@@ -1,0 +1,22 @@
+{
+  "extraKnownMarketplaces": {
+    "googlechrome": {
+      "source": { "source": "github", "repo": "GoogleChrome/modern-web-guidance" }
+    },
+    "plannotator": {
+      "source": { "source": "github", "repo": "backnotprop/plannotator" }
+    },
+    "ponytail": {
+      "source": { "source": "github", "repo": "DietrichGebert/ponytail" }
+    },
+    "superpowers-marketplace": {
+      "source": { "source": "github", "repo": "obra/superpowers-marketplace" }
+    }
+  },
+  "enabledPlugins": {
+    "modern-web-guidance@googlechrome": true,
+    "plannotator@plannotator": true,
+    "ponytail@ponytail": true,
+    "superpowers@superpowers-marketplace": true
+  }
+}
