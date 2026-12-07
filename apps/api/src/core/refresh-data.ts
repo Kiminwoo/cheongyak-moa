@@ -30,12 +30,12 @@ export async function refreshData(
     root,
     rawDir,
     env = process.env,
-    strict,
   }: {
     root: string;
     rawDir: string;
     env?: Environment;
-    strict: boolean;
+    /** 이전에는 청약홈 결과 실패 시 발행을 막았습니다. 지금은 모든 실행에서 발행을 막지 않습니다. */
+    strict?: boolean;
   },
 ) {
   const startedAt = new Date().toISOString();
@@ -71,6 +71,11 @@ export async function refreshData(
   }
   const aptResults = resultsConfigured ? await collectAptResults(store) : null;
   if (aptResults) console.log(aptResults.message);
+  // 청약홈 결과는 마감 공고의 보강 자료라 실패해도 기존 결과를 유지하고 사본 발행은 계속합니다.
+  if (aptResults?.failed)
+    console.log(
+      `청약홈 결과 단계 실패(${aptResults.reason}) · 기존 결과 유지 · 다른 출처 발행 계속. authentication이면 15098905 활용 승인과 APPLYHOME_RESULTS_SERVICE_KEY 값을 확인하세요.`,
+    );
   // LH 공급정보·상세 API는 별도 활용 승인이 필요한 보강 단계라 실패해도 사본 발행을 막지 않습니다.
   // 시도별 청약 통계도 참고 지표라 실패하면 기존 통계를 유지하고 발행은 계속합니다.
   let regionStats: Awaited<ReturnType<typeof collectRegionStats>> | null = null;
@@ -104,8 +109,7 @@ export async function refreshData(
   const coverage = store.coverage();
   const policy = refreshPolicy(coverage, startedAt, prices?.failed ?? 0);
   let snapshotAt: string | null = null;
-  const resultsBlocked = strict && !!aptResults?.failed;
-  if (policy.snapshotAllowed && !resultsBlocked) {
+  if (policy.snapshotAllowed) {
     const snapshot = exportPublicSnapshot(store.db, root, env);
     snapshotAt = snapshot.snapshotAt ?? null;
     console.log(
@@ -116,7 +120,7 @@ export async function refreshData(
     );
   } else {
     console.log(
-      `검증 미완료 · API 미완료 ${policy.blocked.length}개 · 가격 실패 ${policy.priceFailures}건 · 청약홈 결과 실패 ${aptResults?.failed ?? 0}건 · 기존 배포 사본 유지`,
+      `검증 미완료 · API 미완료 ${policy.blocked.length}개 · 가격 실패 ${policy.priceFailures}건 · 기존 배포 사본 유지`,
     );
   }
   if (policy.limited.length)
@@ -129,7 +133,7 @@ export async function refreshData(
         startedAt,
         endedAt: new Date().toISOString(),
         ...policy,
-        snapshotAllowed: policy.snapshotAllowed && !resultsBlocked,
+        snapshotAllowed: policy.snapshotAllowed,
         snapshotAt,
         units: coverage,
         aptResults,
