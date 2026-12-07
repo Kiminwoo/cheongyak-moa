@@ -9,22 +9,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - name: Robots and homepage links
+      - name: List pages
         run: |
           ua='cheongyak-moa-probe/1.0 (+https://github.com/Kiminwoo/cheongyak-moa)'
-          for host in www.umca.co.kr www.cbdc.co.kr www.jbdc.co.kr www.gndc.co.kr www.gbdc.co.kr; do
-            echo "########## $host robots"
-            curl -sS -m 20 -A "$ua" -w '\n[%{http_code}]\n' "https://$host/robots.txt" | head -30
-            echo "########## $host home"
-            curl -sS -L -m 25 -A "$ua" "https://$host/" | python3 -c "
+          cat > rows.py <<'PY'
           import sys,re,html
           h=sys.stdin.read()
-          links=re.findall(r'<a[^>]*href=\"([^\"#]+)\"[^>]*>(.*?)</a>',h,re.S)
-          seen=set()
-          for u,t in links:
-            t=re.sub(r'<[^>]+>|\s+',' ',html.unescape(t)).strip()
-            if re.search(r'임대|분양|공고|청약|모집|입주',t) and (u,t) not in seen:
-              seen.add((u,t)); print(t[:40],'|',u[:200])
-          "
+          h=re.sub(r'(?s)<script.*?</script>|<style.*?</style>','',h)
+          rows=re.findall(r'(?s)<tr[^>]*>(.*?)</tr>',h)
+          out=[]
+          for r in rows:
+            href=re.findall(r'href="([^"]+)"',r)
+            t=re.sub(r'<[^>]+>|\s+',' ',html.unescape(r)).strip()
+            if t: out.append(t[:160]+(' | '+href[0][:160] if href else ''))
+          if not out:
+            for u,t in re.findall(r'<a[^>]*href="([^"#]+)"[^>]*>(.*?)</a>',h,re.S):
+              t=re.sub(r'<[^>]+>|\s+',' ',html.unescape(t)).strip()
+              if t: out.append(t[:80]+' | '+u[:160])
+          print('\n'.join(out[:60]))
+          PY
+          for u in \
+            'https://www.umca.co.kr/umca/contents.do?mId=001001004000000000' \
+            'https://www.umca.co.kr/umca/contents.do?mId=001001003000000000' \
+            'https://www.gndc.co.kr/boardlist.do?seqId=0000006202' \
+            'https://www.gndc.co.kr/boardlist.do?seqId=0000006190' \
+            'https://www.cbdc.co.kr/zboard/list.do?lmCode=BBSMSTR_000000000028' \
+            'https://www.jbdc.co.kr/' ; do
+            echo "########## $u"
+            curl -sS -L -m 25 -A "$ua" "$u" | python3 rows.py
             sleep 2
           done
