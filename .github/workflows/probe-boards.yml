@@ -1,0 +1,24 @@
+name: Probe agency boards (temporary)
+on:
+  push:
+    branches: ['claude/probe-agency-boards']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Headers
+        run: |
+          for u in https://www.umca.co.kr/robots.txt 'https://www.umca.co.kr/umca/contents.do?mId=001001004000000000' 'https://www.umca.co.kr/umca/contents.do?mId=001001003000000000'; do
+            echo "##### $u"; curl -sS -o /dev/null -D - -m 25 -A 'CheongyakMoa' "$u" | head -12; sleep 2
+          done
+          cat > t.mjs <<'JS'
+          for (const u of ['https://www.umca.co.kr/robots.txt','https://www.umca.co.kr/umca/contents.do?mId=001001004000000000']) {
+            const t = Date.now();
+            try { const r = await fetch(u,{headers:{'User-Agent':'CheongyakMoa'},redirect:'error',signal:AbortSignal.timeout(20000)}); const b = await r.text(); console.log(u, r.status, b.length, Date.now()-t); }
+            catch (e) { console.log(u, 'ERR', e.name, e.message, e.cause?.code, e.cause?.message, Date.now()-t); }
+          }
+          JS
+          node t.mjs
