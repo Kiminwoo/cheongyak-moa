@@ -9,6 +9,7 @@ import {
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { isRecord } from '@cheongyak-moa/contracts';
 import type { AccountRole } from '@cheongyak-moa/contracts';
+import type { KakaoAuth } from './kakao-auth.js';
 
 export interface TemporaryAccount {
   username: string;
@@ -52,7 +53,11 @@ export function generateTemporaryAccount(
 
 export function createAccountAuth(
   accounts: TemporaryAccount[],
-  { secure, now = Date.now }: { secure: boolean; now?: () => number },
+  {
+    secure,
+    now = Date.now,
+    kakao = null,
+  }: { secure: boolean; now?: () => number; kakao?: KakaoAuth | null },
 ) {
   const cookie = secure ? '__Host-cheongyak-session' : 'cheongyak-local-session';
   const scope = secure ? 'production' : 'local';
@@ -69,7 +74,7 @@ export function createAccountAuth(
       },
     ]),
   );
-  function session(req: IncomingMessage): AccountRole | null {
+  function accountSession(req: IncomingMessage): AccountRole | null {
     const token = req.headers.cookie
       ?.split(';')
       .map((part) => part.trim())
@@ -99,12 +104,17 @@ export function createAccountAuth(
       : null;
   }
 
+  // 카카오로 로그인한 사용자는 고객(client) 권한으로 조회만 할 수 있습니다.
+  function session(req: IncomingMessage): AccountRole | null {
+    return accountSession(req) ?? (kakao?.session(req) ? 'client' : null);
+  }
+
   const setCookie = (value: string, age: number) =>
     `${cookie}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? '; Secure' : ''}`;
   let failures = 0;
   let resetAt = 0;
   async function handle(req: IncomingMessage, res: ServerResponse, path: string) {
-    const send = (status: number, payload: unknown, cookieHeader?: string) => {
+    const send = (status: number, payload: unknown, cookieHeader?: string | string[]) => {
       res.writeHead(status, {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'private, no-store',
@@ -113,8 +123,15 @@ export function createAccountAuth(
       });
       res.end(JSON.stringify(payload));
     };
+    if (kakao && (await kakao.handle(req, res, path))) return true;
     if (path === '/api/session' && req.method === 'GET') {
-      send(200, { role: session(req) });
+      const role = accountSession(req);
+      const user = role ? null : kakao?.session(req);
+      send(200, {
+        role: role ?? (user ? 'client' : null),
+        ...(user ? { name: user.nickname, provider: 'kakao' } : {}),
+        kakao: Boolean(kakao),
+      });
       return true;
     }
     if (path !== '/api/login' && path !== '/api/logout') return false;
@@ -130,7 +147,7 @@ export function createAccountAuth(
       return true;
     }
     if (path === '/api/logout') {
-      send(200, { role: null }, setCookie('', 0));
+      send(200, { role: null }, kakao ? [setCookie('', 0), kakao.clearCookie] : setCookie('', 0));
       return true;
     }
     const time = now();

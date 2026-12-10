@@ -6,16 +6,55 @@ import { request } from './lib.js';
 import App from './App.js';
 import { PageSkeleton } from './Skeleton.js';
 
+interface SessionInfo {
+  role: AccountRole | null;
+  name?: string;
+  provider?: 'kakao';
+  kakao?: boolean;
+}
+
+const kakaoMessages: Record<string, string> = {
+  'kakao-failed': '카카오 로그인에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+  'kakao-cancelled': '카카오 로그인을 취소했습니다.',
+};
+
+// 카카오 로그인 후 주소에 남는 결과 표시(?login=…)를 읽고 주소에서는 지웁니다.
+function takeLoginResult() {
+  if (typeof window === 'undefined') return '';
+  const url = new URL(window.location.href);
+  const result = url.searchParams.get('login');
+  if (!result) return '';
+  url.searchParams.delete('login');
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+  return kakaoMessages[result] ?? '';
+}
+
+function KakaoSymbol() {
+  return (
+    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
+      <path
+        fill="currentColor"
+        d="M9 1.5C4.58 1.5 1 4.32 1 7.8c0 2.24 1.49 4.2 3.73 5.32l-.95 3.47c-.08.3.26.54.52.37l4.13-2.74c.19.02.38.03.57.03 4.42 0 8-2.82 8-6.3S13.42 1.5 9 1.5Z"
+      />
+    </svg>
+  );
+}
+
 export default function AccountGate({ requestFn = request }: { requestFn?: RequestFn }) {
   const [role, setRole] = useState<AccountRole | null>(null);
+  const [name, setName] = useState('');
+  const [kakao, setKakao] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(takeLoginResult);
   useEffect(() => {
     const controller = new AbortController();
-    requestFn<{ role: AccountRole | null }>('/api/session', { signal: controller.signal })
+    requestFn<SessionInfo>('/api/session', { signal: controller.signal })
       .then((value) => {
-        if (!controller.signal.aborted) setRole(value.role);
+        if (controller.signal.aborted) return;
+        setRole(value.role);
+        setName(value.provider === 'kakao' ? value.name || '카카오 사용자' : '');
+        setKakao(Boolean(value.kakao));
       })
       .catch(() => {
         if (!controller.signal.aborted) setError('로그인 서버에 연결하지 못했습니다.');
@@ -63,9 +102,11 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
   async function logout() {
     await requestFn('/api/logout', { method: 'POST', body: {} });
     setRole(null);
+    setName('');
     setError('');
   }
-  if (role) return <App requestFn={sessionRequest} account={{ role, logout }} />;
+  if (role)
+    return <App requestFn={sessionRequest} account={{ role, name: name || undefined, logout }} />;
   // 로그인 여부를 확인하는 동안에는 빈 로그인 폼 대신 화면 틀을 보여줍니다.
   if (!ready) return <PageSkeleton />;
   return (
@@ -74,28 +115,42 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
         <img src="/favicon.svg" alt="" width="48" height="48" />
         <h1 id="login-title">청약모아 로그인</h1>
         <p className="account-subtitle">흩어진 청약 공고를 한곳에서 확인하세요.</p>
-        <form onSubmit={login}>
-          <label htmlFor="account-name">계정</label>
-          <input
-            id="account-name"
-            name="username"
-            autoComplete="username"
-            required
-            disabled={busy}
-          />
-          <label htmlFor="account-password">비밀번호</label>
-          <input
-            id="account-password"
-            name="password"
-            type="password"
-            autoComplete="current-password"
-            required
-            disabled={busy}
-          />
-          <button type="submit" className="primary" disabled={!ready || busy}>
-            {busy ? '로그인 중…' : '로그인'}
-          </button>
-        </form>
+        {kakao && (
+          <a className="kakao-login" href="/api/auth/kakao">
+            <KakaoSymbol />
+            <span>카카오 로그인</span>
+          </a>
+        )}
+        {kakao && (
+          <p className="account-note">
+            카카오에서는 회원번호와 닉네임만 받아 오며, 비밀번호는 청약모아에 전달되지 않아요.
+          </p>
+        )}
+        <details className="account-admin" open={!kakao}>
+          <summary>{kakao ? '관리자 계정으로 로그인' : '계정으로 로그인'}</summary>
+          <form onSubmit={login}>
+            <label htmlFor="account-name">계정</label>
+            <input
+              id="account-name"
+              name="username"
+              autoComplete="username"
+              required
+              disabled={busy}
+            />
+            <label htmlFor="account-password">비밀번호</label>
+            <input
+              id="account-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+              disabled={busy}
+            />
+            <button type="submit" className="primary" disabled={!ready || busy}>
+              {busy ? '로그인 중…' : '로그인'}
+            </button>
+          </form>
+        </details>
         {error && <p role="alert">{error}</p>}
       </section>
     </main>

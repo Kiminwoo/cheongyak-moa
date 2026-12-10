@@ -6,6 +6,7 @@ import type { BootstrapData } from '@cheongyak-moa/contracts';
 import { matchNotice, koreaToday } from '@cheongyak-moa/domain';
 import { createPreviewHandler, type PreviewAccess } from './preview-http.js';
 import { createAccountAuth } from './core/accounts.js';
+import { createKakaoAuth, kakaoOptionsFromEnv } from './core/kakao-auth.js';
 import type { TemporaryAccount } from './core/accounts.js';
 import accounts from './core/temporary-accounts.json' with { type: 'json' };
 import { cloudRefreshJobs } from './core/cloud-jobs.js';
@@ -14,7 +15,11 @@ import { summarizeQuality } from './core/data-quality.js';
 const root = dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(readFileSync(join(root, 'access.json'), 'utf8')) as PreviewAccess;
 const snapshot = JSON.parse(readFileSync(join(root, 'notices.json'), 'utf8')) as BootstrapData;
-const auth = createAccountAuth(accounts as TemporaryAccount[], { secure: true });
+const kakao = kakaoOptionsFromEnv(process.env, true);
+const auth = createAccountAuth(accounts as TemporaryAccount[], {
+  secure: true,
+  kakao: kakao ? createKakaoAuth(kakao) : null,
+});
 const refreshJobs = cloudRefreshJobs(process.env);
 const handler = createPreviewHandler({
   ...config,
@@ -41,7 +46,9 @@ export default async function vercelPreview(req: IncomingMessage, res: ServerRes
   // Build Output API routes pass the original path to the single function.
   const url = new URL(req.url || '/', 'http://preview.local');
   const path = new URL('/' + (url.searchParams.get('__preview_path') || ''), url.origin).pathname;
-  req.url = path;
+  // 카카오 로그인 콜백은 code·state 쿼리가 필요하므로 원래 쿼리를 유지합니다.
+  url.searchParams.delete('__preview_path');
+  req.url = path + url.search;
   if (config.publicReadOnly) {
     if (await auth.handle(req, res, path)) return;
     if (path === '/api/bootstrap' || path.startsWith('/api/admin/')) {

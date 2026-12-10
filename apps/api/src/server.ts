@@ -25,6 +25,8 @@ import { summarizeQuality } from './core/data-quality.js';
 import { IMPORT_FORMATS } from './core/normalization.js';
 import { importResponse, MAX_IMPORT_BYTES } from './core/ingestion.js';
 import { createAccountAuth } from './core/accounts.js';
+import { createKakaoAuth, kakaoOptionsFromEnv } from './core/kakao-auth.js';
+import type { KakaoAuthOptions } from './core/kakao-auth.js';
 import type { TemporaryAccount } from './core/accounts.js';
 import { previewData } from './preview.js';
 import { envFileStatus, initializeEnv } from './core/setup.js';
@@ -57,6 +59,7 @@ interface AppOptions {
   boardFetch?: BoardFetch;
   projectRoot?: string;
   accounts?: TemporaryAccount[];
+  kakao?: KakaoAuthOptions | null;
 }
 export function createApp({
   store = new Store(dataPaths(ROOT).database),
@@ -65,8 +68,14 @@ export function createApp({
   boardFetch = fetch,
   projectRoot = ROOT,
   accounts,
+  kakao = kakaoOptionsFromEnv(env, false),
 }: AppOptions = {}) {
-  const auth = accounts ? createAccountAuth(accounts, { secure: false }) : null;
+  const auth = accounts
+    ? createAccountAuth(accounts, {
+        secure: false,
+        kakao: kakao ? createKakaoAuth({ ...kakao, secure: false }) : null,
+      })
+    : null;
   let collecting = false;
   let dataRefresh: DataRefreshStatus | undefined;
   const publishOnRefresh = env.PUBLISH_DATA_ON_REFRESH === '1';

@@ -8,6 +8,21 @@ Vercel에서는 임시 고객 또는 관리자 계정으로 로그인해 공고 
 
 계정 교체는 `npm run accounts:create`를 실행한 뒤 새 공개 검증 키만 커밋하고 배포합니다. 비밀번호는 로컬 `data/temporary-admin-*.txt`와 `data/temporary-client-*.txt`에서 각각 확인합니다. 생성된 고강도 비밀번호는 로그인에 필요한 키이며 링크·커밋·출력 로그에 포함하지 않습니다. 새 계정을 배포하면 교체 전 세션도 만료됩니다. Git 저장소에 있는 공개 공고 사본의 접근 권한은 Git 설정을 따릅니다.
 
+## 카카오 로그인
+
+카카오 계정이 있는 사람은 누구나 **카카오 로그인**으로 들어와 고객 계정과 같은 조회 권한을 받습니다. 관리자 기능은 기존 관리자 계정으로만 사용합니다. 청약모아는 카카오 회원번호와 닉네임만 받으며, 카카오 비밀번호는 카카오 화면에서만 입력합니다. 로그인 세션은 7일 동안 유지됩니다.
+
+1. [Kakao Developers](https://developers.kakao.com)에서 애플리케이션을 만들고 **카카오 로그인 → 사용 설정**을 ON으로 켭니다.
+2. **플랫폼 → Web**에 운영 도메인을, **Redirect URI**에 `https://<운영 도메인>/api/auth/kakao/callback`을 등록합니다. 로컬에서 시험할 때는 `http://localhost:4310/api/auth/kakao/callback`도 추가합니다.
+3. **동의항목**에서 닉네임을 필수 동의로 설정합니다.
+4. Vercel 프로젝트 **Settings → Environment Variables**에 다음 값을 넣고 다시 배포합니다.
+   - `KAKAO_REST_API_KEY`: 앱 키의 REST API 키
+   - `KAKAO_CLIENT_SECRET`: 카카오 로그인 → 보안의 Client Secret
+   - `SESSION_SECRET`: 32자 이상의 무작위 문자열(예: `openssl rand -base64 48`). 바꾸면 기존 카카오 세션이 모두 만료됩니다.
+   - `KAKAO_REDIRECT_URI`(선택): 요청 도메인 대신 고정할 콜백 주소
+
+세 값(`KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `SESSION_SECRET`)이 모두 있을 때만 로그인 화면에 카카오 버튼이 나타납니다.
+
 ## 휴대폰에 설치
 
 - **Android**에서 공개 HTTPS 주소를 Chrome으로 엽니다. 화면의 **앱 설치 안내**를 누르거나 Chrome 메뉴에서 **홈 화면에 추가** 또는 **앱 설치**를 선택합니다.

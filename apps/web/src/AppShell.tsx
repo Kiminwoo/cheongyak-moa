@@ -38,7 +38,7 @@ export function Header({
 }: NavigationProps & {
   onInstall?: () => void;
   installed: boolean;
-  account?: { role: 'admin' | 'client'; logout: () => void };
+  account?: { role: 'admin' | 'client'; name?: string; logout: () => void };
 }) {
   return (
     <header className="header">
@@ -67,7 +67,8 @@ export function Header({
         <div className="header-actions">
           {account && (
             <button className="local-chip account-logout" onClick={account.logout}>
-              <span>{account.role === 'admin' ? '관리자' : '고객'} ·</span> 로그아웃
+              <span>{account.name ?? (account.role === 'admin' ? '관리자' : '고객')} ·</span>{' '}
+              로그아웃
             </button>
           )}
           {onInstall && (
