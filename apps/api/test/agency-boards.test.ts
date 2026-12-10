@@ -92,6 +92,26 @@ const gndcRental = JSON.stringify({
       '공급완료',
       '국민임대주택',
     ),
+    // 실제 응답처럼 UUID 글 번호와 'N'(값 없음) 칸이 섞여 있습니다.
+    {
+      ...gndcItem(
+        'ddb1a4e7-d960-4e56-8815-3ba48255d266',
+        '민간참여형 청년주택(거북이집 7호) 입주자 모집 공고(4차)',
+        '2026-11-20',
+        'N',
+        'N',
+        '함양군',
+      ),
+    },
+    // 공급중으로 남아 있지만 180일이 지난 글은 진행 중으로 보지 않습니다.
+    gndcItem(
+      '0F1FC340767349CCBAA1556F45DA12FA',
+      '2025년 전세임대주택 입주자모집(제2차) 공고',
+      '2025-08-10',
+      '공급중',
+      '국민임대주택',
+      '기타',
+    ),
   ],
 });
 const gndcSale = JSON.stringify({
@@ -202,7 +222,7 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
       ['success', 2],
       ['success', 1],
       ['success', 2],
-      ['success', 1],
+      ['success', 2],
     ],
   );
   assert.equal(calls.filter((call) => call.endsWith('/robots.txt')).length, 4);
@@ -229,6 +249,12 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
     '공급완료 글은 저장하지 않습니다',
   );
   assert.equal(store.get('gndc:D26F28B5F38C41529AA7749DF38365A2'), undefined, '택지는 뺍니다');
+  assert.equal(
+    store.get('gndc:ddb1a4e7-d960-4e56-8815-3ba48255d266')?.sourceStatus,
+    null,
+    '상태가 없으면 게시 후 45일 기간으로 판단합니다',
+  );
+  assert.equal(store.get('gndc:0F1FC340767349CCBAA1556F45DA12FA'), undefined);
 
   // 다음 날 목록에서 빠진 글은 진행 목록에서 내립니다.
   await collectAgencyBoards(store, {

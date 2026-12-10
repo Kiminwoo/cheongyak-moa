@@ -96,7 +96,8 @@ export function parseGndcList(body: string): AgencyRow[] {
     const row = isRecord(item) ? item : {};
     const id = gndcValue(row.IPDS_IDX);
     const posted = dateOnly((gndcValue(row.CPDS_WDATE) || gndcValue(row.RGST_DTM)).slice(0, 10));
-    if (!/^[0-9A-F]{32}$/i.test(id) || !posted)
+    // 글 번호는 32자리 16진수 또는 하이픈이 든 UUID입니다(2026-12-10 확인).
+    if (!/^[0-9a-f][0-9a-f-]{15,63}$/i.test(id) || !posted)
       throw boardError(
         'parser_changed',
         '경남개발공사 글 번호 또는 작성일 형식이 예상과 다릅니다.',
@@ -189,6 +190,8 @@ export const AGENCY_BOARD_COVERAGE = AGENCY_ORGS.map((org) => org.coverage);
 
 /** 일정이 없는 게시판 공고를 진행 중으로 보는 기간(게시일 기준)입니다. */
 export const AGENCY_ACTIVE_DAYS = 45;
+/** 기관 상태가 '공급중'으로 남아 있어도 이 기간이 지난 글은 진행 중으로 보지 않습니다(상태 갱신 누락 대비). */
+export const AGENCY_STATUS_DAYS = 180;
 const clean = (value: string | null | undefined) => (value ?? '').replace(/\s+/g, ' ').trim();
 
 export interface AgencyRow {
@@ -365,7 +368,7 @@ async function collectOrg(
       const rows = board.parse ? board.parse(html) : parseAgencyList(html, board);
       fetched += rows.length;
       for (const row of rows)
-        if (agencyRecruitment(row.title) && !/용지|택지|상가/.test(row.kind ?? ''))
+        if (agencyRecruitment(row.title) && !/용지|택지/.test(row.kind ?? ''))
           listed.push(normalizeAgency(org, board, row));
     }
     // 기관이 공급 상태를 표시하면 그 값을, 없으면 게시 후 45일 기간을 씁니다.
@@ -373,7 +376,8 @@ async function collectOrg(
       (notice) =>
         !notice.cancelled &&
         (notice.sourceStatus
-          ? /공급중|접수중|모집중/.test(notice.sourceStatus)
+          ? /공급중|접수중|모집중/.test(notice.sourceStatus) &&
+            (notice.announced ?? '') >= daysBefore(today, AGENCY_STATUS_DAYS)
           : (notice.announced ?? '') >= recent),
     );
     const activeIds = new Set(active.map((notice) => notice.id));
