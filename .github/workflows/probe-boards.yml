@@ -13,7 +13,7 @@ jobs:
         run: |
           ua='CheongyakMoa'
           curl -sS -L -m 20 -A "$ua" -o l.html https://soco.seoul.go.kr/soHouse/pgm/home/sohome/list.do?menuNo=300006
-          grep -n -B3 -A30 'soHomeListJson' l.html | cut -c1-200 | head -80
-          grep -oE '<select[^>]*>|<option[^>]*>[^<]*' l.html | head -40
+          grep -n 'searchPresale\|presale' l.html | cut -c1-200 | head -20
+          sed -n '740,800p' l.html | cut -c1-220
           sleep 2
-          curl -sS -m 20 -A "$ua" -H 'Accept: application/json, */*' -X POST -d 'pageIndex=1' https://soco.seoul.go.kr/soHouse/pgm/home/sohome/soHomeListJson.json | head -c 2500; echo
+          curl -sS -m 20 -A "$ua" -H 'Accept: application/json, */*' -X POST --data 'pageNum=1&rowCount=30&searchPresale=&searchTheme=&searchMovinHoman=&searchHouseType=&searchHouseForm=&searchAdresGu=&searchDepositForm=&searchRentalForm=&searchWrd=&searchSil=' https://soco.seoul.go.kr/soHouse/pgm/home/sohome/soHomeListJson.json | head -c 4000; echo
