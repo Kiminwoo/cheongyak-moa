@@ -1242,12 +1242,15 @@ textarea {
     padding: var(--space-2) var(--space-1) var(--space-1);
   }
   .filter-sheet-head {
+    /* 손잡이 영역은 끌어내리기 전용이라 브라우저 스크롤을 막습니다. */
+    touch-action: none;
+    padding-top: var(--space-2);
     display: grid;
     justify-items: center;
     gap: var(--space-3);
   }
   .sheet-grabber {
-    width: 40px;
+    width: 44px;
     height: 4px;
     border-radius: var(--radius-pill);
     background: var(--border-strong);

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { View, Filters, FilterChange, Profile } from '@cheongyak-moa/contracts';
 import { typeLabels, money } from './lib.js';
 import { Modal } from './Modal.js';
@@ -377,6 +377,7 @@ function MobileFilterBar({
   onProfile,
 }: Pick<SidebarProps, 'readOnly' | 'regions' | 'filters' | 'onFilter' | 'onReset' | 'onProfile'>) {
   const [sheet, setSheet] = useState<FilterSheet | null>(null);
+  const swipeRef = useSwipeToDismiss(sheet !== null, () => setSheet(null));
   const activeCount =
     (filters.region ? 1 : 0) + (filters.type ? 1 : 0) + (filters.excludeMismatch ? 1 : 0);
   const chip = (id: Exclude<FilterSheet, 'all'>, label: string, active: boolean) => (
@@ -445,7 +446,7 @@ function MobileFilterBar({
       )}
       {sheet && (
         <Modal variant="sheet" label="검색 필터" onClose={() => setSheet(null)}>
-          <div className="filter-sheet">
+          <div className="filter-sheet" ref={swipeRef}>
             <div className="filter-sheet-head">
               <span className="sheet-grabber" aria-hidden="true" />
               <h2>
@@ -519,4 +520,71 @@ function MobileFilterBar({
       )}
     </div>
   );
+}
+
+/** 바텀 시트를 아래로 끌어내리면 닫습니다. 손잡이·제목은 언제나, 본문은 맨 위까지 스크롤된 상태에서만 끌립니다. */
+function useSwipeToDismiss(open: boolean, onDismiss: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const dismiss = useRef(onDismiss);
+  dismiss.current = onDismiss;
+  useEffect(() => {
+    const content = ref.current;
+    const dialog = content?.closest('dialog');
+    if (!open || !content || !dialog) return;
+    let startY = 0,
+      startTime = 0,
+      offset = 0,
+      tracking = false,
+      dragging = false;
+    const setOffset = (value: number, animate: boolean) => {
+      offset = value;
+      dialog.style.transition = animate ? 'transform var(--duration) var(--ease)' : 'none';
+      dialog.style.transform = value ? `translateY(${value}px)` : '';
+    };
+    const onStart = (event: TouchEvent) => {
+      if (event.touches.length !== 1) return;
+      const fromHandle =
+        event.target instanceof Element && event.target.closest('.filter-sheet-head');
+      tracking = Boolean(fromHandle) || dialog.scrollTop <= 0;
+      dragging = false;
+      startY = event.touches[0].clientY;
+      startTime = event.timeStamp;
+    };
+    const onMove = (event: TouchEvent) => {
+      if (!tracking) return;
+      const delta = event.touches[0].clientY - startY;
+      if (!dragging) {
+        // 위로 미는 동작은 평소처럼 본문 스크롤에 맡깁니다.
+        if (delta <= 0) {
+          tracking = false;
+          return;
+        }
+        dragging = true;
+      }
+      event.preventDefault();
+      setOffset(Math.max(0, delta), false);
+    };
+    const onEnd = (event: TouchEvent) => {
+      if (!dragging) return;
+      tracking = dragging = false;
+      const velocity = offset / Math.max(1, event.timeStamp - startTime);
+      if (offset > Math.min(120, dialog.offsetHeight * 0.25) || velocity > 0.6) {
+        setOffset(dialog.offsetHeight, true);
+        window.setTimeout(() => dismiss.current(), 180);
+      } else setOffset(0, true);
+    };
+    content.addEventListener('touchstart', onStart, { passive: true });
+    content.addEventListener('touchmove', onMove, { passive: false });
+    content.addEventListener('touchend', onEnd);
+    content.addEventListener('touchcancel', onEnd);
+    return () => {
+      content.removeEventListener('touchstart', onStart);
+      content.removeEventListener('touchmove', onMove);
+      content.removeEventListener('touchend', onEnd);
+      content.removeEventListener('touchcancel', onEnd);
+      dialog.style.transform = '';
+      dialog.style.transition = '';
+    };
+  }, [open]);
+  return ref;
 }
