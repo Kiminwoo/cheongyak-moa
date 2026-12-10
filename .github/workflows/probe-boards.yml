@@ -12,7 +12,8 @@ jobs:
       - name: soco
         run: |
           ua='CheongyakMoa'
-          curl -sS -m 20 -A "$ua" -o /dev/null -w 'robots %{http_code}\n' https://soco.seoul.go.kr/robots.txt
-          curl -sS -L -m 20 -A "$ua" -o p.html -w '%{http_code} %{url_effective}\n' https://soco.seoul.go.kr/soHouse/main/main.do
-          grep -oE "href=['\"][^'\"]{0,160}['\"][^>]*>[^<]{0,40}" p.html | grep -vE "coHouse|youth" | sort -u | head -60
-          grep -oE "[a-zA-Z/]+\.json[^'\"]{0,80}" p.html | sort -u | head
+          curl -sS -L -m 20 -A "$ua" -o l.html https://soco.seoul.go.kr/soHouse/pgm/home/sohome/list.do?menuNo=300006
+          grep -n -B3 -A30 'soHomeListJson' l.html | cut -c1-200 | head -80
+          grep -oE '<select[^>]*>|<option[^>]*>[^<]*' l.html | head -40
+          sleep 2
+          curl -sS -m 20 -A "$ua" -H 'Accept: application/json, */*' -X POST -d 'pageIndex=1' https://soco.seoul.go.kr/soHouse/pgm/home/sohome/soHomeListJson.json | head -c 2500; echo
