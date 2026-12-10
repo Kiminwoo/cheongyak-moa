@@ -11,9 +11,10 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 // 마이홈 공급기관 집계(2026-12-07)에 나오지 않는 지방 공사의 공식 게시판입니다.
-// 세 곳 모두 robots.txt가 일반 수집기에 게시판 경로를 허용합니다(2026-12-07 확인).
-// 목록과 상세 본문 모두 접수 일정이 없어(첨부 공고문 참고) 목록 1쪽만 읽습니다.
-// 일정이 없으므로 게시 후 45일 동안만 진행 중으로 보고, 이후에는 진행 목록에서 내립니다.
+// 울산·충북·전북은 robots.txt가 일반 수집기에 게시판 경로를 허용하고(2026-12-07 확인),
+// 경남은 robots.txt가 없습니다(2026-12-10 확인). 목록과 상세 본문 모두 접수 일정이 없어
+// (첨부 공고문 참고) 목록 1쪽만 읽습니다. 기관이 공급 상태(경남 '공급중')를 표시하면 그 값으로,
+// 아니면 게시 후 45일 동안만 진행 중으로 보고, 이후에는 진행 목록에서 내립니다.
 interface AgencyBoard {
   /** 구분 열(분양/임대)이 없을 때 쓰는 유형입니다. */
   type: HousingType;
@@ -23,9 +24,11 @@ interface AgencyBoard {
   idFrom: (href: string) => string | null;
   /** 글 하나를 GET으로 열 수 있는 주소입니다. 폼 POST로만 열리면 목록 주소를 씁니다. */
   detailUrl: (id: string) => string;
+  /** HTML 표가 아닌 목록(예: JSON)을 읽을 때 씁니다. 없으면 목록 표를 읽습니다. */
+  parse?: (body: string) => AgencyRow[];
 }
 export interface AgencyOrg {
-  key: 'umca' | 'cbdc' | 'jbdc';
+  key: 'umca' | 'cbdc' | 'jbdc' | 'gndc';
   issuer: string;
   region: string;
   robotsUrl: string;
@@ -50,6 +53,62 @@ const umcaBoard = (type: HousingType, label: string, mId: string, bbsId: string)
   detailUrl: (id: string) => `${UMCA_BASE}/bbs/view.do?mId=${mId}&bbsId=${bbsId}&dataId=${id}`,
 });
 const CBDC_BOARD = 'BBSMSTR_000000000028';
+const GNDC_BBS = 'B491A490314446318099F9D828047900';
+function gndcBoard(type: HousingType, label: string, notice: string, seqId: string): AgencyBoard {
+  const query = new URLSearchParams({
+    BBS_ID: GNDC_BBS,
+    BBS_TYPE: 'L',
+    CURRENT_PAGE: '1',
+    ATTR01: `COLM1_CD&${notice}|COLM3_CD`,
+    ATTR02: 'COLM3_CD',
+    ATTR03: '',
+    ATTR04: '',
+    SEARCH_CONTITION: 'CPDS_SUBJECT_CONTENT',
+    SEARCH_KEYWORD: '',
+  });
+  return {
+    type,
+    label,
+    listUrl: `https://www.gndc.co.kr/getBbsArticleList.do?${query}`,
+    idFrom: () => null,
+    // 상세 화면은 스크립트로만 열려 원문 링크는 게시판 목록 화면입니다.
+    detailUrl: () => `https://www.gndc.co.kr/boardlist.do?seqId=${seqId}`,
+    parse: parseGndcList,
+  };
+}
+const gndcValue = (value: unknown) =>
+  typeof value === 'string' && value.trim() !== 'N' ? value.replace(/\s+/g, ' ').trim() : '';
+/** 경남개발공사 게시판 JSON 목록(resultList)을 읽습니다. */
+export function parseGndcList(body: string): AgencyRow[] {
+  let payload: unknown;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    throw boardError('parser_changed', '경남개발공사 목록 응답이 JSON이 아닙니다.');
+  }
+  const list = isRecord(payload) ? payload.resultList : undefined;
+  if (!Array.isArray(list))
+    throw boardError('parser_changed', '경남개발공사 목록 구조를 확인하지 못했습니다.');
+  return list.map((item) => {
+    const row = isRecord(item) ? item : {};
+    const id = gndcValue(row.IPDS_IDX);
+    const posted = dateOnly((gndcValue(row.CPDS_WDATE) || gndcValue(row.RGST_DTM)).slice(0, 10));
+    if (!/^[0-9A-F]{32}$/i.test(id) || !posted)
+      throw boardError(
+        'parser_changed',
+        '경남개발공사 글 번호 또는 작성일 형식이 예상과 다릅니다.',
+      );
+    return {
+      id,
+      title: gndcValue(row.CPDS_SUBJECT),
+      posted,
+      category: gndcValue(row.COLM1_VAL),
+      status: gndcValue(row.COLM2_VAL),
+      area: gndcValue(row.COLM3_VAL),
+      kind: gndcValue(row.COLM4_VAL),
+    };
+  });
+}
 const JBDC_LIST = 'https://www.jbdc.co.kr/sale_lease/sale_lease.do';
 const coverage = (unit: string, label: string, scope: string): UnitSpec => ({
   sourceId: 'local',
@@ -106,6 +165,22 @@ export const AGENCY_ORGS: AgencyOrg[] = [
       },
     ],
   },
+  {
+    key: 'gndc',
+    issuer: '경남개발공사',
+    region: '경남',
+    // robots.txt가 없습니다(404, 2026-12-10 확인). 목록은 화면이 부르는 공개 JSON 목록 주소를 씁니다.
+    robotsUrl: 'https://www.gndc.co.kr/robots.txt',
+    coverage: coverage(
+      'gndc-board',
+      '경남개발공사 임대·분양공고 게시판',
+      '임대공고·분양공고(용지 제외) · 기관 표시 상태가 공급중인 글',
+    ),
+    boards: [
+      gndcBoard('rental', '임대공고', 'notice_06', '0000006202'),
+      gndcBoard('sale', '분양공고', 'notice_01', '0000006190'),
+    ],
+  },
 ];
 export const AGENCY_BOARD_COVERAGE = AGENCY_ORGS.map((org) => org.coverage);
 
@@ -119,6 +194,12 @@ export interface AgencyRow {
   posted: string;
   /** 구분 열 값(분양·임대)입니다. 없으면 빈 문자열입니다. */
   category: string;
+  /** 기관이 표시한 공급 상태(예: 공급중)입니다. 있으면 게시일 기간 대신 이 값으로 진행 여부를 정합니다. */
+  status?: string;
+  /** 시군구 등 기관이 표시한 지역입니다. */
+  area?: string;
+  /** 기관이 표시한 주택 유형(예: 국민임대주택)입니다. */
+  kind?: string;
 }
 
 /** 모집 공고로 보이는 제목만 남깁니다. 결과·종료·용지·상가 공고와 안내문은 뺍니다. */
@@ -208,10 +289,10 @@ export function normalizeAgency(org: AgencyOrg, board: AgencyBoard, row: AgencyR
     provider: 'agency-board',
     title: row.title,
     region: org.region,
-    city: '',
-    address: '',
+    city: row.area ?? '',
+    address: row.area ?? '',
     type,
-    subtype: `${row.category || board.label} · ${org.issuer} 게시판`,
+    subtype: `${row.kind || row.category || board.label} · ${org.issuer} 게시판`,
     isDemo: false,
     rulesComplete: false,
     rules: [],
@@ -230,7 +311,7 @@ export function normalizeAgency(org: AgencyOrg, board: AgencyBoard, row: AgencyR
     winnerDate: null,
     units: null,
     sourceUrl: board.detailUrl(row.id),
-    sourceStatus: null,
+    sourceStatus: row.status || null,
     cancelled: /취소|철회/.test(row.title),
     provenance: { method: 'web', reviewStatus: 'unverified' },
   };
@@ -256,7 +337,15 @@ async function collectOrg(
   };
   let fetched = 0;
   try {
-    const robots = await get(org.robotsUrl);
+    // robots.txt가 없으면(404) 제한이 없는 것으로 봅니다.
+    const robotsResponse = await fetchFn(new URL(org.robotsUrl), {
+      headers: { 'User-Agent': BOARD_AGENT, Accept: 'text/plain' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!robotsResponse.ok && robotsResponse.status !== 404)
+      throw boardError('http_error', `${org.issuer} 응답 HTTP ${robotsResponse.status}`);
+    const robots = robotsResponse.status === 404 ? '' : await robotsResponse.text();
     for (const board of org.boards)
       if (!robotsAllows(robots, new URL(board.listUrl).pathname))
         throw boardError(
@@ -270,17 +359,23 @@ async function collectOrg(
     for (const [index, board] of org.boards.entries()) {
       const html = await get(board.listUrl);
       writeFileSync(join(folder, `list-${index}.html`), html);
-      const rows = parseAgencyList(html, board);
+      const rows = board.parse ? board.parse(html) : parseAgencyList(html, board);
       fetched += rows.length;
       for (const row of rows)
-        if (agencyRecruitment(row.title)) listed.push(normalizeAgency(org, board, row));
+        if (agencyRecruitment(row.title) && !/용지|택지|상가/.test(row.kind ?? ''))
+          listed.push(normalizeAgency(org, board, row));
     }
+    // 기관이 공급 상태를 표시하면 그 값을, 없으면 게시 후 45일 기간을 씁니다.
     const active = listed.filter(
-      (notice) => !notice.cancelled && (notice.announced ?? '') >= recent,
+      (notice) =>
+        !notice.cancelled &&
+        (notice.sourceStatus
+          ? /공급중|접수중|모집중/.test(notice.sourceStatus)
+          : (notice.announced ?? '') >= recent),
     );
     const activeIds = new Set(active.map((notice) => notice.id));
     let changes = 0;
-    const message = `${org.issuer} 게시판 · 최근 ${AGENCY_ACTIVE_DAYS}일 모집 공고 ${active.length}건 · 목록 ${fetched}건 확인 · 일정·금액은 공고문 확인`;
+    const message = `${org.issuer} 게시판 · 진행 중 모집 공고 ${active.length}건 · 목록 ${fetched}건 확인 · 일정·금액은 공고문 확인`;
     store.transaction(() => {
       const existing = new Map(store.all().map((notice) => [notice.id, notice]));
       for (const notice of active) changes += Number(store.writeNotice(notice));

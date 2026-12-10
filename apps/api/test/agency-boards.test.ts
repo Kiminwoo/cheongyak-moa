@@ -8,6 +8,7 @@ import {
   agencyRecruitment,
   collectAgencyBoards,
   parseAgencyList,
+  parseGndcList,
 } from '../src/core/agency-boards.js';
 import { Store } from '../src/core/store.js';
 
@@ -56,6 +57,59 @@ ${jbdcRow(false, '분양', '16105', '고창 데시앙 3블록 민간참여형 �
 ${jbdcRow(false, '분양', '16060', '익산 부송4지구 도시개발사업 실수요자 택지 수의계약 공고', '2026-10-21')}
 </tbody></table>`;
 
+// 2026-12-10 경남개발공사 getBbsArticleList.do 응답에서 필요한 필드만 옮겼습니다.
+const gndcItem = (
+  id: string,
+  title: string,
+  posted: string,
+  status: string,
+  kind: string,
+  area = '진주시',
+) => ({
+  IPDS_IDX: id,
+  CPDS_SUBJECT: title,
+  CPDS_WDATE: `${posted} 09:07`,
+  COLM1_VAL: '임대',
+  COLM2_VAL: status,
+  COLM3_VAL: area,
+  COLM4_VAL: kind,
+  MUST_LVL: 0,
+});
+const gndcRental = JSON.stringify({
+  pageInfo: { currentPageNo: 1 },
+  resultList: [
+    gndcItem(
+      '38F45729A8A44D7A91F428DADAEAFDFD',
+      '2026년 청년매입임대주택 입주자모집 공고',
+      '2026-11-06',
+      '공급중',
+      '국민임대주택',
+    ),
+    gndcItem(
+      'F7054C80FACF4D22AD23CAD92547CE03',
+      '2026년 진주정촌올리움 국민임대 예비입주자 1차 모집 공고',
+      '2026-06-14',
+      '공급완료',
+      '국민임대주택',
+    ),
+  ],
+});
+const gndcSale = JSON.stringify({
+  resultList: [
+    {
+      ...gndcItem(
+        'D26F28B5F38C41529AA7749DF38365A2',
+        '부산진해경제자유구역 남문지구 공동주택용지(A7-1) 공급공고',
+        '2026-10-06',
+        '공급중',
+        '택지',
+        '창원진해구',
+      ),
+      COLM1_VAL: '분양',
+    },
+  ],
+});
+
 test('공사 게시판 제목 중 주택 모집 공고만 남긴다', () => {
   for (const title of [
     '유홈 성안 주거약자 세대 (예비)입주자 모집 재공고',
@@ -98,6 +152,21 @@ test('세 게시판 목록 표에서 글 번호·제목·날짜·구분을 읽�
   assert.throws(() => parseAgencyList('<table><tr><th>제목</th></tr></table>', umca.boards[0]));
 });
 
+test('경남개발공사 JSON 목록에서 상태·지역·유형을 읽는다', () => {
+  const [row] = parseGndcList(gndcRental);
+  assert.deepEqual(row, {
+    id: '38F45729A8A44D7A91F428DADAEAFDFD',
+    title: '2026년 청년매입임대주택 입주자모집 공고',
+    posted: '2026-11-06',
+    category: '임대',
+    status: '공급중',
+    area: '진주시',
+    kind: '국민임대주택',
+  });
+  assert.throws(() => parseGndcList('<html></html>'));
+  assert.throws(() => parseGndcList('{"list":[]}'));
+});
+
 test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 진행 목록에서 내린다', async (t) => {
   const store = new Store(':memory:', { seed: false });
   const rawDir = mkdtempSync(join(tmpdir(), 'moa-agency-'));
@@ -108,6 +177,12 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
   const calls: string[] = [];
   const pages = (rental: string) => async (url: URL) => {
     calls.push(url.hostname + url.pathname);
+    if (url.hostname === 'www.gndc.co.kr') {
+      if (url.pathname === '/robots.txt') return new Response('not found', { status: 404 });
+      return new Response(
+        /notice_06/.test(url.searchParams.get('ATTR01') ?? '') ? gndcRental : gndcSale,
+      );
+    }
     if (url.pathname === '/robots.txt') return new Response('User-agent: *\nAllow: /\n');
     if (url.hostname === 'www.umca.co.kr')
       return new Response(url.searchParams.get('mId')?.startsWith('001001004') ? rental : umcaSale);
@@ -124,9 +199,10 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
       ['success', 2],
       ['success', 1],
       ['success', 2],
+      ['success', 1],
     ],
   );
-  assert.equal(calls.filter((call) => call.endsWith('/robots.txt')).length, 3);
+  assert.equal(calls.filter((call) => call.endsWith('/robots.txt')).length, 4);
   assert.ok(calls.includes('www.umca.co.kr/umca/bbs/list.do'), '이동 없는 게시판 주소를 씁니다');
   const umca = store.get('umca:4645');
   assert.equal(umca?.region, '울산');
@@ -139,6 +215,17 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
   assert.equal(store.get('cbdc:7801')?.type, 'rental', '분양공고 게시판의 행복주택은 임대입니다');
   assert.equal(store.get('jbdc:16105')?.type, 'sale');
   assert.equal(store.get('jbdc:16140')?.type, 'rental');
+  const gndc = store.get('gndc:38F45729A8A44D7A91F428DADAEAFDFD');
+  assert.equal(gndc?.region, '경남');
+  assert.equal(gndc?.city, '진주시');
+  assert.equal(gndc?.sourceStatus, '공급중');
+  assert.match(gndc?.subtype ?? '', /^국민임대주택/);
+  assert.equal(
+    store.get('gndc:F7054C80FACF4D22AD23CAD92547CE03'),
+    undefined,
+    '공급완료 글은 저장하지 않습니다',
+  );
+  assert.equal(store.get('gndc:D26F28B5F38C41529AA7749DF38365A2'), undefined, '택지는 뺍니다');
 
   // 다음 날 목록에서 빠진 글은 진행 목록에서 내립니다.
   await collectAgencyBoards(store, {
