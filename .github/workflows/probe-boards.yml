@@ -1,0 +1,20 @@
+name: Probe agency boards (temporary)
+on:
+  push:
+    branches: ['claude/probe-agency-boards']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: soco
+        run: |
+          ua='CheongyakMoa'
+          echo '##### robots'; curl -sS -m 20 -A "$ua" https://soco.seoul.go.kr/robots.txt | head -30
+          for u in https://soco.seoul.go.kr/ https://soco.seoul.go.kr/soho/main/main.do https://soco.seoul.go.kr/soho/index.do; do
+            echo "##### $u"; curl -sS -L -m 20 -A "$ua" -o p.html -w '%{http_code} %{url_effective}\n' "$u"
+            grep -oE "href=['\"][^'\"]{0,160}['\"][^>]*>[^<]{0,40}" p.html | grep -E "사회주택|soho|공고|모집|BMSR" | head -30
+            sleep 2
+          done
