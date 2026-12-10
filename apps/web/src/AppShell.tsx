@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import type { View, Filters, FilterChange, Profile } from '@cheongyak-moa/contracts';
 import { typeLabels, money } from './lib.js';
+import { Modal } from './Modal.js';
 
 interface NavigationProps {
   readOnly?: boolean;
@@ -233,7 +234,6 @@ export function Sidebar({
   onSources,
   readOnly,
 }: SidebarProps) {
-  const [expanded, setExpanded] = useState(false);
   const entries = [
     ['관심 지역', profile.regions?.join(' · ') || '전국'],
     ['주거유형', profile.types?.map((t) => typeLabels[t]).join(' · ') || '모든 유형'],
@@ -280,16 +280,15 @@ export function Sidebar({
           </p>
         </>
       )}
-      <button
-        className="mobile-filter-toggle secondary"
-        aria-expanded={expanded}
-        aria-controls="search-filters"
-        onClick={() => setExpanded(!expanded)}
-      >
-        검색 필터 {filters.region || filters.type ? '· 적용 중' : ''}
-        <span aria-hidden="true">{expanded ? '−' : '＋'}</span>
-      </button>
-      <div id="search-filters" className={`filter-section ${expanded ? 'expanded' : ''}`}>
+      <MobileFilterBar
+        readOnly={readOnly}
+        regions={regions}
+        filters={filters}
+        onFilter={onFilter}
+        onReset={onReset}
+        onProfile={onProfile}
+      />
+      <div id="search-filters" className="filter-section">
         <div className="side-divider" />
         <label className="field-label" htmlFor="filter-region">
           공급 지역
@@ -357,5 +356,166 @@ export function Sidebar({
         </button>
       </div>
     </aside>
+  );
+}
+
+type FilterSheet = 'all' | 'region' | 'type' | 'dataMode';
+const dataModeLabels: Record<Filters['dataMode'], string> = {
+  demo: '예시 공고',
+  live: '수집·가져온 공고',
+  both: '전체 · 예시 포함',
+};
+
+/** 휴대폰: 필터를 한 줄 칩으로 두고, 칩을 누르면 아래에서 선택 시트가 열립니다. */
+function MobileFilterBar({
+  readOnly,
+  regions,
+  filters,
+  onFilter,
+  onReset,
+  onProfile,
+}: Pick<SidebarProps, 'readOnly' | 'regions' | 'filters' | 'onFilter' | 'onReset' | 'onProfile'>) {
+  const [sheet, setSheet] = useState<FilterSheet | null>(null);
+  const activeCount =
+    (filters.region ? 1 : 0) + (filters.type ? 1 : 0) + (filters.excludeMismatch ? 1 : 0);
+  const chip = (id: Exclude<FilterSheet, 'all'>, label: string, active: boolean) => (
+    <button
+      type="button"
+      className={`filter-chip ${active ? 'active' : ''}`}
+      aria-haspopup="dialog"
+      onClick={() => setSheet(id)}
+    >
+      {label}
+      <span className="filter-chip-caret" aria-hidden="true">
+        ▾
+      </span>
+    </button>
+  );
+  const option = (selected: boolean, label: string, onSelect: () => void) => (
+    <button
+      key={label}
+      type="button"
+      className={`sheet-option ${selected ? 'active' : ''}`}
+      aria-pressed={selected}
+      onClick={() => {
+        onSelect();
+        // 한 항목만 고르는 시트는 선택 즉시 닫아 결과로 돌아갑니다.
+        if (sheet !== 'all') setSheet(null);
+      }}
+    >
+      {label}
+    </button>
+  );
+  const show = (id: Exclude<FilterSheet, 'all'>) => sheet === 'all' || sheet === id;
+  return (
+    <div className="mobile-filter-bar" role="toolbar" aria-label="검색 필터">
+      <button
+        type="button"
+        className={`filter-chip filter-chip--all ${activeCount ? 'active' : ''}`}
+        aria-haspopup="dialog"
+        aria-label={activeCount ? `전체 필터, ${activeCount}개 적용 중` : '전체 필터'}
+        onClick={() => setSheet('all')}
+      >
+        <span aria-hidden="true">☰</span> 필터
+        {activeCount > 0 && <span className="filter-chip-count">{activeCount}</span>}
+      </button>
+      {!readOnly && (
+        <button type="button" className="filter-chip" onClick={onProfile}>
+          내 조건
+        </button>
+      )}
+      {chip('region', filters.region || '지역', Boolean(filters.region))}
+      {chip('type', filters.type ? typeLabels[filters.type] : '주거유형', Boolean(filters.type))}
+      {chip('dataMode', dataModeLabels[filters.dataMode], false)}
+      {!readOnly && (
+        <button
+          type="button"
+          className={`filter-chip ${filters.excludeMismatch ? 'active' : ''}`}
+          aria-pressed={filters.excludeMismatch}
+          onClick={() => onFilter('excludeMismatch', !filters.excludeMismatch)}
+        >
+          불일치 제외
+        </button>
+      )}
+      {activeCount > 0 && (
+        <button type="button" className="filter-chip filter-chip--reset" onClick={onReset}>
+          ↻ 초기화
+        </button>
+      )}
+      {sheet && (
+        <Modal variant="sheet" label="검색 필터" onClose={() => setSheet(null)}>
+          <div className="filter-sheet">
+            <div className="filter-sheet-head">
+              <span className="sheet-grabber" aria-hidden="true" />
+              <h2>
+                {sheet === 'region'
+                  ? '공급 지역'
+                  : sheet === 'type'
+                    ? '주거유형'
+                    : sheet === 'dataMode'
+                      ? '데이터 구분'
+                      : '검색 필터'}
+              </h2>
+            </div>
+            {show('region') && (
+              <section aria-label="공급 지역">
+                {sheet === 'all' && <h3>공급 지역</h3>}
+                <div className="sheet-options">
+                  {option(!filters.region, '전국', () => onFilter('region', ''))}
+                  {regions.map((r) => option(filters.region === r, r, () => onFilter('region', r)))}
+                </div>
+              </section>
+            )}
+            {show('type') && (
+              <section aria-label="주거유형">
+                {sheet === 'all' && <h3>주거유형</h3>}
+                <div className="sheet-options">
+                  {option(!filters.type, '모든 유형', () => onFilter('type', ''))}
+                  {(Object.entries(typeLabels) as [Filters['type'], string][]).map(([v, label]) =>
+                    option(filters.type === v, label, () => onFilter('type', v)),
+                  )}
+                </div>
+              </section>
+            )}
+            {show('dataMode') && (
+              <section aria-label="데이터 구분">
+                {sheet === 'all' && <h3>데이터 구분</h3>}
+                <div className="sheet-options">
+                  {(Object.entries(dataModeLabels) as [Filters['dataMode'], string][]).map(
+                    ([v, label]) =>
+                      option(filters.dataMode === v, label, () => onFilter('dataMode', v)),
+                  )}
+                </div>
+              </section>
+            )}
+            {sheet === 'all' && !readOnly && (
+              <label className="check-label sheet-check">
+                <input
+                  type="checkbox"
+                  checked={filters.excludeMismatch}
+                  onChange={(e) => onFilter('excludeMismatch', e.target.checked)}
+                />{' '}
+                선호 조건 불일치 제외
+              </label>
+            )}
+            <div className="filter-sheet-actions">
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => {
+                  onReset();
+                  setSheet(null);
+                }}
+              >
+                초기화
+              </button>
+              <button type="button" className="primary" onClick={() => setSheet(null)}>
+                결과 보기
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
+    </div>
   );
 }
