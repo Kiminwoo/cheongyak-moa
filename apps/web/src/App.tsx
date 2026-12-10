@@ -175,7 +175,7 @@ export default function App({
   account,
 }: {
   requestFn?: RequestFn;
-  account?: { role: AccountRole; logout: () => Promise<void> };
+  account?: { role: AccountRole; name?: string; logout: () => Promise<void> };
 }) {
   const [data, setData] = useState<BootstrapData | null>(null),
     [error, setError] = useState(''),
@@ -427,6 +427,7 @@ export default function App({
         account={
           account && {
             role: account.role,
+            name: account.name,
             logout: () => account.logout().catch((error) => setMessage(errorMessage(error))),
           }
         }

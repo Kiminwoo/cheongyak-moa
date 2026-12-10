@@ -1952,3 +1952,43 @@ dialog::backdrop {
   color: var(--text-muted);
   letter-spacing: 0;
 }
+
+/* 카카오 로그인 버튼: 카카오 디자인 가이드의 노란 배경·검정 심볼·둥근 모서리를 따릅니다. */
+.kakao-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 48px;
+  border-radius: 12px;
+  background: #fee500;
+  color: rgb(0 0 0 / 85%);
+  font-weight: 700;
+  font-size: var(--text-lg);
+  text-decoration: none;
+}
+.kakao-login svg {
+  color: #000;
+}
+.kakao-login:hover {
+  background: #f5dc00;
+}
+.account-note {
+  margin: 0.75rem 0 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.account-admin {
+  margin-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+}
+.account-admin summary {
+  color: var(--muted);
+  font-size: var(--text-md);
+  cursor: pointer;
+}
+.account-admin[open] summary {
+  margin-bottom: 0.75rem;
+}

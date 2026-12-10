@@ -553,6 +553,25 @@ test('로그인 확인을 기다리는 동안 빈 로그인 폼 대신 화면 �
   assert.ok(gate.querySelector('form'));
 });
 
+test('카카오 로그인이 켜져 있으면 카카오 버튼을 먼저 보여주고 관리자 로그인은 접어 둔다', async (t) => {
+  const { default: AccountGate } = await import('../src/AccountGate.js');
+  const gate = await mount(t, () => (
+    <AccountGate requestFn={async () => ({ role: null, kakao: true })} />
+  ));
+  const button = gate.querySelector('a.kakao-login');
+  assert.ok(button);
+  assert.equal(button.getAttribute('href'), '/api/auth/kakao');
+  assert.match(button.textContent, /카카오 로그인/);
+  assert.equal(gate.querySelector('details.account-admin').open, false);
+});
+
+test('카카오 로그인이 꺼져 있으면 기존 계정 로그인 폼을 펼쳐 둔다', async (t) => {
+  const { default: AccountGate } = await import('../src/AccountGate.js');
+  const gate = await mount(t, () => <AccountGate requestFn={async () => ({ role: null })} />);
+  assert.equal(gate.querySelector('a.kakao-login'), null);
+  assert.equal(gate.querySelector('details.account-admin').open, true);
+});
+
 test('첫 공고 데이터를 기다리는 동안 통계·카드 스켈레톤을 보여준다', async (t) => {
   const app = await mount(t, () => <App requestFn={() => new Promise(() => {})} />);
   const busy = app.querySelector('.workspace[aria-busy="true"]');
