@@ -33,6 +33,7 @@ try {
     includeSeoulYouth: true,
     includeBmc: true,
     includeAgencyBoards: true,
+    includeSocialHousing: true,
   })) {
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
     if (result.status === 'failed' || (includeClosed && result.status === 'unconfigured'))

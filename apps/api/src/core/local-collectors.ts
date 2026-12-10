@@ -23,6 +23,7 @@ import { collectHug } from './hug-collector.js';
 import { collectSeoulYouth } from './seoul-youth.js';
 import { collectBmc } from './bmc-collector.js';
 import { collectAgencyBoards } from './agency-boards.js';
+import { collectSocialHousing } from './social-housing.js';
 import type { BoardFetch } from './board-http.js';
 
 interface LocalCollectionOptions {
@@ -37,6 +38,7 @@ interface LocalCollectionOptions {
   includeSeoulYouth?: boolean;
   includeBmc?: boolean;
   includeAgencyBoards?: boolean;
+  includeSocialHousing?: boolean;
   boardFetch?: BoardFetch;
 }
 
@@ -50,6 +52,10 @@ export async function collectLocal(
   if (options.includeBmc)
     results.push(...(await collectBmc(store, { ...options, fetchFn: options.boardFetch })));
   // 울산·충북·전북 공사 게시판도 실패해도 발행을 막지 않습니다(optionalForSnapshot).
+  if (options.includeSocialHousing)
+    results.push(
+      ...(await collectSocialHousing(store, { ...options, fetchFn: options.boardFetch })),
+    );
   if (options.includeAgencyBoards)
     results.push(
       ...(await collectAgencyBoards(store, { ...options, fetchFn: options.boardFetch })),
