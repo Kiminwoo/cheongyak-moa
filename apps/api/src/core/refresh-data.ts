@@ -59,6 +59,7 @@ export async function refreshData(
     includeSeoulYouth: true,
     includeBmc: true,
     includeAgencyBoards: true,
+    includeSocialHousing: true,
   })) {
     console.log(`${result.source}: ${result.status} · ${result.count}건 · ${result.message}`);
     if (result.issuers) {

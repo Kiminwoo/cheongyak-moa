@@ -76,7 +76,8 @@ export interface Notice {
     | 'hug-api'
     | 'seoul-youth'
     | 'bmc-apply'
-    | 'agency-board';
+    | 'agency-board'
+    | 'seoul-social-housing';
   publicationDate?: string;
   withdrawnFromProvider?: boolean;
   pricing?: {

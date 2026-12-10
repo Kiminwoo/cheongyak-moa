@@ -87,6 +87,7 @@ export async function refreshLocalData(
         includeSeoulYouth: true,
         includeBmc: true,
         includeAgencyBoards: true,
+        includeSocialHousing: true,
       }),
     );
   });
