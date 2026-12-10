@@ -2,6 +2,9 @@ import React, { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.js';
 import AccountGate from './AccountGate.js';
+import { rememberSharedNotice } from './Share.js';
+
+rememberSharedNotice();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

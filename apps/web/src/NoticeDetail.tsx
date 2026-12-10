@@ -12,6 +12,7 @@ import NoticeResults from './NoticeResults.js';
 import SupplyPrices from './SupplyPrices.js';
 import RegionStats from './RegionStats.js';
 import MarketTrades from './MarketTrades.js';
+import { ShareActions } from './Share.js';
 
 interface NoticeActions {
   readOnly?: boolean;
@@ -30,8 +31,10 @@ export function NoticeDetail({
   requestFn,
   readOnly,
   regionStats,
+  onMessage,
 }: NoticeActions & {
   onClose: () => void;
+  onMessage?: (message: string) => void;
   requestFn: RequestFn;
   regionStats?: RegionStatsData;
 }) {
@@ -155,6 +158,7 @@ export function NoticeDetail({
           </button>
         )}
       </div>
+      {!n.isDemo && onMessage && <ShareActions notice={n} onMessage={onMessage} />}
     </>
   );
 }

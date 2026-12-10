@@ -599,3 +599,32 @@ test('휴대폰 필터 칩은 시트에서 고른 지역을 바로 적용하고 
   await act(async () => bar.querySelector('.filter-chip--reset').click());
   assert.equal(container.querySelector('#filter-region').value, '');
 });
+
+test('공고 상세에서 링크를 공유하고 카카오 키가 있으면 카카오톡 공유 버튼을 보여준다', async (t) => {
+  const { container, w } = await setup(t, { live: true });
+  await act(async () => container.querySelector('.card-title').click());
+  assert.equal(container.querySelector('.kakao-share'), null);
+  const shared = [];
+  Object.defineProperty(w.navigator, 'share', {
+    value: async (payload) => shared.push(payload),
+    configurable: true,
+  });
+  const button = [...container.querySelectorAll('.share-actions button')].find(
+    (b) => b.textContent === '공고 공유하기',
+  );
+  await act(async () => button.click());
+  assert.equal(shared.length, 1);
+  assert.equal(shared[0].url, 'http://localhost:4310/?notice=applyhome-live-test');
+  assert.equal(shared[0].title, '수집된 실제 공고 테스트');
+});
+
+test('카카오 JavaScript 키 meta가 있으면 카카오톡 공유 버튼을 함께 보여준다', async (t) => {
+  const { container, w } = await setup(t, { live: true });
+  const meta = w.document.createElement('meta');
+  meta.setAttribute('name', 'kakao-js-key');
+  meta.setAttribute('content', '0123456789abcdef0123456789abcdef');
+  w.document.head.append(meta);
+  await act(async () => container.querySelector('.card-title').click());
+  assert.ok(container.querySelector('.kakao-share').textContent.includes('카카오톡 공유'));
+  assert.ok(container.textContent.includes('링크 공유'));
+});

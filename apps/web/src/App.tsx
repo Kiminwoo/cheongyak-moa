@@ -15,6 +15,7 @@ interface InstallPromptEvent extends Event {
 }
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { request, defaultFilters, selectNotices, viewCopy } from './lib.js';
+import { takeSharedNotice } from './Share.js';
 import {
   Header,
   MobileNavigation,
@@ -256,6 +257,17 @@ export default function App({
       window.removeEventListener('app-update-ready', update);
     };
   }, [refresh, previewMode]);
+  // 카카오톡 등으로 공유받은 링크(?notice=…)로 들어오면 첫 데이터가 온 뒤 그 공고를 엽니다.
+  const hasData = data !== null;
+  useEffect(() => {
+    if (!hasData) return;
+    const id = takeSharedNotice();
+    if (!id) return;
+    if (data?.notices.some((n) => n.id === id) || data?.pastResults?.some((n) => n.id === id))
+      setModal({ type: 'detail', id });
+    else setMessage('공유받은 공고가 마감되었거나 더 이상 확인되지 않아요.');
+    // 첫 로딩 때 한 번만 확인합니다.
+  }, [hasData]);
   useEffect(() => {
     if (!message) return;
     const timer = setTimeout(() => setMessage(''), 5500);
@@ -667,6 +679,7 @@ export default function App({
             offline={offline || readOnly || !!archived}
             requestFn={requestFn}
             regionStats={data?.regionStats}
+            onMessage={setMessage}
           />
         </Modal>
       )}

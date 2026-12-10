@@ -3,6 +3,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BootstrapData } from '@cheongyak-moa/contracts';
+import { contentSecurityPolicy, kakaoKeyMeta, referrerPolicy } from './core/kakao-share.js';
 export const previewHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const previewAssets: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -32,6 +33,7 @@ export function createPreviewHandler(
     webDirectory: string;
     now?: () => number;
     accountLogin?: boolean;
+    kakaoJavaScriptKey?: string | null;
   } & PreviewAccess,
 ): RequestListener {
   const { data, webDirectory, now = Date.now } = options;
@@ -42,9 +44,13 @@ export function createPreviewHandler(
     throw new Error('Invalid preview credentials');
   const { publicReadOnly } = options;
   const assets = publicReadOnly ? publicPreviewAssets : previewAssets;
-  const policy = publicReadOnly
-    ? "worker-src 'self'; manifest-src 'self'"
-    : "worker-src 'none'; manifest-src 'none'";
+  const kakaoKey = (publicReadOnly && options.kakaoJavaScriptKey) || null;
+  const csp = contentSecurityPolicy(
+    publicReadOnly
+      ? { worker: "'self'", manifest: "'self'", form: "'none'" }
+      : { worker: "'none'", manifest: "'none'", form: "'none'" },
+    !!kakaoKey,
+  );
   const expected = options.publicReadOnly ? null : Buffer.from(options.authorizationHash, 'hex');
   const digest = (value: string) => Buffer.from(previewHash(value), 'hex');
   // Bounded per-process limiter; do not trust forwarded client addresses or allocate
@@ -62,10 +68,10 @@ export function createPreviewHandler(
         'Content-Type': type,
         'Cache-Control': 'no-store, private',
         'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
+        'Referrer-Policy': referrerPolicy(!!kakaoKey),
         'X-Frame-Options': 'DENY',
         'X-Robots-Tag': 'noindex, nofollow, noarchive',
-        'Content-Security-Policy': `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; ${policy}; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`,
+        'Content-Security-Policy': csp,
         ...extra,
       });
       res.end(value);
@@ -107,7 +113,10 @@ export function createPreviewHandler(
           const mode = options.accountLogin ? 'accounts' : publicReadOnly ? 'public' : 'protected';
           const html = bytes
             .toString('utf8')
-            .replace('<head>', `<head><meta name="cheongyak-preview" content="${mode}">`);
+            .replace(
+              '<head>',
+              `<head><meta name="cheongyak-preview" content="${mode}">${kakaoKeyMeta(kakaoKey)}`,
+            );
           bytes = Buffer.from(
             publicReadOnly ? html : html.replace(/<link rel="manifest"[^>]*>/g, ''),
           );

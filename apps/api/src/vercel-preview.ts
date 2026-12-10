@@ -7,6 +7,7 @@ import { matchNotice, koreaToday } from '@cheongyak-moa/domain';
 import { createPreviewHandler, type PreviewAccess } from './preview-http.js';
 import { createAccountAuth } from './core/accounts.js';
 import { createKakaoAuth, kakaoOptionsFromEnv } from './core/kakao-auth.js';
+import { kakaoJavaScriptKeyFromEnv } from './core/kakao-share.js';
 import type { TemporaryAccount } from './core/accounts.js';
 import accounts from './core/temporary-accounts.json' with { type: 'json' };
 import { cloudRefreshJobs } from './core/cloud-jobs.js';
@@ -24,6 +25,7 @@ const refreshJobs = cloudRefreshJobs(process.env);
 const handler = createPreviewHandler({
   ...config,
   accountLogin: config.publicReadOnly,
+  kakaoJavaScriptKey: kakaoJavaScriptKeyFromEnv(process.env),
   webDirectory: join(root, 'web'),
   data: () => {
     const today = koreaToday();

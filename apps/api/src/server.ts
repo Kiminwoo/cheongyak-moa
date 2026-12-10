@@ -27,6 +27,12 @@ import { importResponse, MAX_IMPORT_BYTES } from './core/ingestion.js';
 import { createAccountAuth } from './core/accounts.js';
 import { createKakaoAuth, kakaoOptionsFromEnv } from './core/kakao-auth.js';
 import type { KakaoAuthOptions } from './core/kakao-auth.js';
+import {
+  contentSecurityPolicy,
+  kakaoJavaScriptKeyFromEnv,
+  kakaoKeyMeta,
+  referrerPolicy,
+} from './core/kakao-share.js';
 import type { TemporaryAccount } from './core/accounts.js';
 import { previewData } from './preview.js';
 import { envFileStatus, initializeEnv } from './core/setup.js';
@@ -107,6 +113,11 @@ export function createApp({
       result.details,
     );
   }
+  const kakaoShareKey = kakaoJavaScriptKeyFromEnv(env);
+  const csp = contentSecurityPolicy(
+    { worker: "'self'", manifest: "'self'", form: "'self'" },
+    !!kakaoShareKey,
+  );
   const startedAt = Date.now();
   const connection = (): ConnectionInfo => {
     let config;
@@ -132,10 +143,9 @@ export function createApp({
         'Content-Type': type,
         'Cache-Control': 'no-store',
         'X-Content-Type-Options': 'nosniff',
-        'Referrer-Policy': 'no-referrer',
+        'Referrer-Policy': referrerPolicy(!!kakaoShareKey),
         'X-Frame-Options': 'DENY',
-        'Content-Security-Policy':
-          "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+        'Content-Security-Policy': csp,
       });
       res.end(type.startsWith('application/json;') ? JSON.stringify(value) : value);
     };
@@ -185,10 +195,15 @@ export function createApp({
         try {
           const bytes = readFileSync(join(PUBLIC, file));
           const html =
-            auth && url.pathname === '/'
+            url.pathname === '/' && (auth || kakaoShareKey)
               ? bytes
                   .toString('utf8')
-                  .replace('<head>', '<head><meta name="cheongyak-preview" content="accounts">')
+                  .replace(
+                    '<head>',
+                    '<head>' +
+                      (auth ? '<meta name="cheongyak-preview" content="accounts">' : '') +
+                      kakaoKeyMeta(kakaoShareKey),
+                  )
               : bytes;
           return send(200, html, type);
         } catch (error) {

@@ -4,6 +4,7 @@ import { errorMessage, isRecord } from '@cheongyak-moa/contracts';
 import type { AccountRole, RequestFn } from '@cheongyak-moa/contracts';
 import { request } from './lib.js';
 import App from './App.js';
+import { KakaoSymbol } from './Share.js';
 import { PageSkeleton } from './Skeleton.js';
 
 interface SessionInfo {
@@ -27,17 +28,6 @@ function takeLoginResult() {
   url.searchParams.delete('login');
   window.history.replaceState(null, '', url.pathname + url.search + url.hash);
   return kakaoMessages[result] ?? '';
-}
-
-function KakaoSymbol() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18">
-      <path
-        fill="currentColor"
-        d="M9 1.5C4.58 1.5 1 4.32 1 7.8c0 2.24 1.49 4.2 3.73 5.32l-.95 3.47c-.08.3.26.54.52.37l4.13-2.74c.19.02.38.03.57.03 4.42 0 8-2.82 8-6.3S13.42 1.5 9 1.5Z"
-      />
-    </svg>
-  );
 }
 
 export default function AccountGate({ requestFn = request }: { requestFn?: RequestFn }) {
