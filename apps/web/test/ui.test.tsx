@@ -561,3 +561,22 @@ test('첫 공고 데이터를 기다리는 동안 통계·카드 스켈레톤을
   assert.equal(busy.querySelectorAll('.cards .sk-card').length, 6);
   assert.match(busy.textContent, /불러오고 있어요/, '화면낭독기에는 로딩 중임을 알린다');
 });
+test('휴대폰 필터 칩은 시트에서 고른 지역을 바로 적용하고 초기화 칩을 보여준다', async (t) => {
+  const { container, w } = await setup(t);
+  const bar = container.querySelector('.mobile-filter-bar');
+  assert.ok(bar);
+  assert.equal(bar.querySelector('.filter-chip--reset'), null);
+  const regionChip = [...bar.querySelectorAll('.filter-chip')].find((chip) =>
+    chip.textContent.trim().startsWith('지역'),
+  );
+  await act(async () => regionChip.click());
+  const seoul = [...w.document.querySelectorAll('.sheet-option')].find(
+    (option) => option.textContent === '서울',
+  );
+  await act(async () => seoul.click());
+  assert.equal(w.document.querySelector('.filter-sheet'), null);
+  assert.equal(container.querySelector('#filter-region').value, '서울');
+  assert.ok(bar.querySelector('.filter-chip--all .filter-chip-count').textContent === '1');
+  await act(async () => bar.querySelector('.filter-chip--reset').click());
+  assert.equal(container.querySelector('#filter-region').value, '');
+});
