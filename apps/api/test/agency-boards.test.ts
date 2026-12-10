@@ -175,10 +175,13 @@ test('robots 확인 후 최근 모집 공고만 저장하고 오래된 글은 �
     rmSync(rawDir, { recursive: true, force: true });
   });
   const calls: string[] = [];
-  const pages = (rental: string) => async (url: URL) => {
+  const pages = (rental: string) => async (url: URL, options?: RequestInit) => {
     calls.push(url.hostname + url.pathname);
     if (url.hostname === 'www.gndc.co.kr') {
       if (url.pathname === '/robots.txt') return new Response('not found', { status: 404 });
+      // 실제 서버처럼 JSON을 받을 수 없는 Accept에는 406을 돌려줍니다.
+      if (!/json|\*\/\*/.test(new Headers(options?.headers).get('Accept') ?? ''))
+        return new Response('Not Acceptable', { status: 406 });
       return new Response(
         /notice_06/.test(url.searchParams.get('ATTR01') ?? '') ? gndcRental : gndcSale,
       );

@@ -26,6 +26,8 @@ interface AgencyBoard {
   detailUrl: (id: string) => string;
   /** HTML 표가 아닌 목록(예: JSON)을 읽을 때 씁니다. 없으면 목록 표를 읽습니다. */
   parse?: (body: string) => AgencyRow[];
+  /** 목록 요청의 Accept 머리글입니다. 경남 JSON 목록은 text/html만 받으면 406을 돌려줍니다. */
+  accept?: string;
 }
 export interface AgencyOrg {
   key: 'umca' | 'cbdc' | 'jbdc' | 'gndc';
@@ -74,6 +76,7 @@ function gndcBoard(type: HousingType, label: string, notice: string, seqId: stri
     // 상세 화면은 스크립트로만 열려 원문 링크는 게시판 목록 화면입니다.
     detailUrl: () => `https://www.gndc.co.kr/boardlist.do?seqId=${seqId}`,
     parse: parseGndcList,
+    accept: 'application/json, text/plain, */*',
   };
 }
 const gndcValue = (value: unknown) =>
@@ -326,9 +329,9 @@ async function collectOrg(
   const { sourceId: source, unit } = org.coverage;
   store.beginUnit(org.coverage);
   const run = store.beginRun(source, 'web');
-  const get = async (url: string) => {
+  const get = async (url: string, accept = 'text/html,text/plain') => {
     const response = await fetchFn(new URL(url), {
-      headers: { 'User-Agent': BOARD_AGENT, Accept: 'text/html,text/plain' },
+      headers: { 'User-Agent': BOARD_AGENT, Accept: accept },
       redirect: 'error',
       signal: AbortSignal.timeout(20000),
     });
@@ -357,7 +360,7 @@ async function collectOrg(
     const recent = daysBefore(today, AGENCY_ACTIVE_DAYS);
     const listed: Notice[] = [];
     for (const [index, board] of org.boards.entries()) {
-      const html = await get(board.listUrl);
+      const html = await get(board.listUrl, board.accept);
       writeFileSync(join(folder, `list-${index}.html`), html);
       const rows = board.parse ? board.parse(html) : parseAgencyList(html, board);
       fetched += rows.length;
