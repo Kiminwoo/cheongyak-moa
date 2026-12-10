@@ -13,5 +13,20 @@ jobs:
         run: |
           ua='CheongyakMoa'
           curl -sS -m 25 -A "$ua" -D h.txt 'https://www.gndc.co.kr/boardlist.do?seqId=0000006202' > g.html; head -5 h.txt
-          grep -n -A45 'function getBbsArticleList' g.html | cut -c1-220 | head -90
-          echo '##### robots'; curl -sS -m 20 -A "$ua" -o r.txt -w '%{http_code} %{content_type}\n' https://www.gndc.co.kr/robots.txt; head -c 300 r.txt
+          sed -n '2215,2300p' g.html | cut -c1-220
+          for seq in 0000006202 0000006190; do
+            curl -sS -m 25 -A "$ua" "https://www.gndc.co.kr/boardlist.do?seqId=$seq" > b.html; sleep 2
+            q=$(python3 - <<'PY'
+          import re,urllib.parse
+          h=open('b.html',encoding='utf-8').read()
+          seg=h[h.find('id="boardSearchArea"'):]
+          seg=seg[:seg.find('</fieldset>')]
+          p={}
+          for m in re.finditer(r'<input[^>]*id="([^"]+)"[^>]*value="([^"]*)"',seg): p[m.group(1)]=m.group(2)
+          p.setdefault('SEARCH_CONTITION','CPDS_SUBJECT_CONTENT')
+          print(urllib.parse.urlencode(p))
+          PY
+          )
+            echo "##### $seq $q"
+            curl -sS -m 25 -A "$ua" -w '\n%{http_code} %{content_type}\n' "https://www.gndc.co.kr/getBbsArticleList.do?$q" | head -c 3500; echo; sleep 2
+          done
