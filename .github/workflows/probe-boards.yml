@@ -1,0 +1,28 @@
+name: Probe agency boards (temporary)
+on:
+  push:
+    branches: ['claude/probe-agency-boards']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: gndc fetch
+        run: |
+          cat > t.mjs <<'JS'
+          const q = new URLSearchParams({BBS_ID:'B491A490314446318099F9D828047900',BBS_TYPE:'L',CURRENT_PAGE:'1',ATTR01:'COLM1_CD&notice_06|COLM3_CD',ATTR02:'COLM3_CD',ATTR03:'',ATTR04:'',SEARCH_CONTITION:'CPDS_SUBJECT_CONTENT',SEARCH_KEYWORD:''});
+          const tries = [
+            ['robots', 'https://www.gndc.co.kr/robots.txt', 'text/plain'],
+            ['list html-accept', `https://www.gndc.co.kr/getBbsArticleList.do?${q}`, 'text/html,text/plain'],
+            ['list json-accept', `https://www.gndc.co.kr/getBbsArticleList.do?${q}`, 'application/json, text/plain, */*'],
+            ['list any', `https://www.gndc.co.kr/getBbsArticleList.do?${q}`, '*/*'],
+          ];
+          for (const [label, u, accept] of tries) {
+            try { const r = await fetch(u,{headers:{'User-Agent':'CheongyakMoa',Accept:accept},redirect:'error',signal:AbortSignal.timeout(20000)}); const b = await r.text(); console.log(label, r.status, r.headers.get('content-type'), b.slice(0,120).replace(/\s+/g,' ')); }
+            catch (e) { console.log(label, 'ERR', e.message, e.cause?.message); }
+            await new Promise(r=>setTimeout(r,1500));
+          }
+          JS
+          node t.mjs
