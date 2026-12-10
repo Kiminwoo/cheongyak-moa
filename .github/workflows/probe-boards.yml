@@ -13,12 +13,5 @@ jobs:
         run: |
           ua='CheongyakMoa'
           curl -sS -m 25 -A "$ua" -D h.txt 'https://www.gndc.co.kr/boardlist.do?seqId=0000006202' > g.html; head -5 h.txt
-          echo "##### size $(wc -c < g.html)"
-          echo '##### scripts'; grep -oE '<script[^>]*src="[^"]+"' g.html
-          echo '##### board-related lines'
-          grep -nE "board|Board|BOARD|seqId|list|ajax|axios|fetch\(" g.html | grep -viE "menu|banner|quick" | cut -c1-260 | head -80
-          echo '##### table area'
-          python3 - <<'PY'
-          h=open('g.html',encoding='utf-8',errors='replace').read()
-          i=h.find('<table'); print(h[i-1500:i+2500])
-          PY
+          grep -n -A45 'function getBbsArticleList' g.html | cut -c1-220 | head -90
+          echo '##### robots'; curl -sS -m 20 -A "$ua" -o r.txt -w '%{http_code} %{content_type}\n' https://www.gndc.co.kr/robots.txt; head -c 300 r.txt
