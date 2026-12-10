@@ -12,9 +12,7 @@ jobs:
       - name: soco
         run: |
           ua='CheongyakMoa'
-          echo '##### robots'; curl -sS -m 20 -A "$ua" https://soco.seoul.go.kr/robots.txt | head -30
-          for u in https://soco.seoul.go.kr/ https://soco.seoul.go.kr/soho/main/main.do https://soco.seoul.go.kr/soho/index.do; do
-            echo "##### $u"; curl -sS -L -m 20 -A "$ua" -o p.html -w '%{http_code} %{url_effective}\n' "$u"
-            grep -oE "href=['\"][^'\"]{0,160}['\"][^>]*>[^<]{0,40}" p.html | grep -E "사회주택|soho|공고|모집|BMSR" | head -30
-            sleep 2
-          done
+          curl -sS -m 20 -A "$ua" -o /dev/null -w 'robots %{http_code}\n' https://soco.seoul.go.kr/robots.txt
+          curl -sS -L -m 20 -A "$ua" -o p.html -w '%{http_code} %{url_effective}\n' https://soco.seoul.go.kr/soHouse/main/main.do
+          grep -oE "href=['\"][^'\"]{0,160}['\"][^>]*>[^<]{0,40}" p.html | grep -vE "coHouse|youth" | sort -u | head -60
+          grep -oE "[a-zA-Z/]+\.json[^'\"]{0,80}" p.html | sort -u | head
