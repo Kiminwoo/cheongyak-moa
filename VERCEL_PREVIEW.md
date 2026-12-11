@@ -23,6 +23,16 @@ Vercel에서는 임시 고객 또는 관리자 계정으로 로그인해 공고 
 
 세 값(`KAKAO_REST_API_KEY`, `KAKAO_CLIENT_SECRET`, `SESSION_SECRET`)이 모두 있을 때만 로그인 화면에 카카오 버튼이 나타납니다.
 
+## 카카오톡 공유
+
+공고 상세의 **카카오톡 공유**로 가족·지인에게 공고를 보낼 수 있습니다. 받은 사람이 링크(`/?notice=<공고 id>`)를 열면 로그인 후 해당 공고 상세가 열립니다. 키가 없어도 **공고 공유하기** 버튼은 휴대폰 공유 창(없으면 링크 복사)으로 동작합니다.
+
+1. Kakao Developers 앱의 **앱 키**에서 **JavaScript 키**를 확인하고, 같은 화면의 **JavaScript SDK 도메인**에 운영 주소(`https://<운영 도메인>`)를 추가합니다.
+2. **제품 링크 관리 → 웹 도메인**에도 운영 주소를 등록합니다. 메시지의 링크가 이 도메인이어야 열립니다.
+3. Vercel **Settings → Environment Variables**에 `KAKAO_JAVASCRIPT_KEY`(JavaScript 키)를 넣고 다시 배포합니다.
+
+JavaScript 키는 브라우저에 공개되는 값이며, 키가 있을 때만 화면에 카카오 SDK(t1.kakaocdn.net, SRI 고정)와 공유 창을 허용합니다.
+
 ## 휴대폰에 설치
 
 - **Android**에서 공개 HTTPS 주소를 Chrome으로 엽니다. 화면의 **앱 설치 안내**를 누르거나 Chrome 메뉴에서 **홈 화면에 추가** 또는 **앱 설치**를 선택합니다.

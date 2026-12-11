@@ -1967,6 +1967,43 @@ dialog::backdrop {
   font-size: var(--text-lg);
   text-decoration: none;
 }
+/* 공고 공유 버튼: 휴대폰에서 엄지로 누르기 쉬운 크기로 한 줄에 둡니다. */
+.share-actions {
+  display: flex;
+  gap: 9px;
+  margin-top: 10px;
+}
+.share-actions button {
+  flex: 1 1 0;
+  min-height: 44px;
+}
+.kakao-share {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: 11px 16px;
+  background: #fee500;
+  color: rgb(0 0 0 / 85%);
+  font-size: var(--text-sm);
+  font-weight: 700;
+}
+.kakao-share svg {
+  color: #000;
+}
+.kakao-share:hover {
+  background: #f5dc00;
+}
+.kakao-share:disabled {
+  opacity: 0.6;
+}
+@media (min-width: 720px) {
+  .share-actions button {
+    flex: 0 0 auto;
+  }
+}
 .kakao-login svg {
   color: #000;
 }

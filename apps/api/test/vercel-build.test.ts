@@ -186,3 +186,41 @@ test('Vercel 빌드는 DB 없이 보호된 단일 함수와 설치 파일을 포
   );
   assert.deepEqual(JSON.parse(readFileSync(join(fn, 'notices.json'), 'utf8')).profile, {});
 });
+
+test('카카오 JavaScript 키가 있을 때만 공유 SDK를 허용하고 키를 화면에 전달한다', async (t) => {
+  const publicData = snapshot(t);
+  const web = mkdtempSync(join(tmpdir(), 'cheongyak-kakao-share-'));
+  t.after(() => rmSync(web, { recursive: true, force: true }));
+  writeFileSync(join(web, 'index.html'), '<!doctype html><html><head></head><body></body></html>');
+  const key = '0123456789abcdef0123456789abcdef';
+  const start = async (kakaoJavaScriptKey?: string) => {
+    const server = createServer(
+      createPreviewHandler({
+        publicReadOnly: true,
+        accountLogin: true,
+        data: () => publicData,
+        webDirectory: web,
+        kakaoJavaScriptKey,
+      }),
+    );
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    t.after(async () => {
+      server.closeAllConnections();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    });
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    return fetch(`http://127.0.0.1:${address.port}/`);
+  };
+  const plain = await start();
+  assert.ok(!(await plain.text()).includes('kakao-js-key'));
+  assert.ok(!plain.headers.get('content-security-policy')!.includes('kakao'));
+  assert.equal(plain.headers.get('referrer-policy'), 'no-referrer');
+  const shared = await start(key);
+  assert.ok((await shared.text()).includes(`<meta name="kakao-js-key" content="${key}">`));
+  const csp = shared.headers.get('content-security-policy')!;
+  assert.match(csp, /script-src 'self' https:\/\/t1\.kakaocdn\.net;/);
+  assert.match(csp, /form-action https:\/\/sharer\.kakao\.com/);
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.equal(shared.headers.get('referrer-policy'), 'strict-origin-when-cross-origin');
+});
