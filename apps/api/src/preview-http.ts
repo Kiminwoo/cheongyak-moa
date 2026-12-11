@@ -4,6 +4,9 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { BootstrapData } from '@cheongyak-moa/contracts';
 import { contentSecurityPolicy, kakaoKeyMeta, referrerPolicy } from './core/kakao-share.js';
+// 공개키는 base64url 문자만 허용해 HTML 속성에 그대로 넣을 수 있습니다.
+export const pushKeyMeta = (key: string | null) =>
+  key && /^[A-Za-z0-9_-]+$/.test(key) ? `<meta name="cheongyak-push-key" content="${key}">` : '';
 export const previewHash = (value: string) => createHash('sha256').update(value).digest('hex');
 export const previewAssets: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -34,6 +37,7 @@ export function createPreviewHandler(
     now?: () => number;
     accountLogin?: boolean;
     kakaoJavaScriptKey?: string | null;
+    pushPublicKey?: string | null;
   } & PreviewAccess,
 ): RequestListener {
   const { data, webDirectory, now = Date.now } = options;
@@ -45,6 +49,7 @@ export function createPreviewHandler(
   const { publicReadOnly } = options;
   const assets = publicReadOnly ? publicPreviewAssets : previewAssets;
   const kakaoKey = (publicReadOnly && options.kakaoJavaScriptKey) || null;
+  const pushKey = (publicReadOnly && options.pushPublicKey) || null;
   const csp = contentSecurityPolicy(
     publicReadOnly
       ? { worker: "'self'", manifest: "'self'", form: "'none'" }
@@ -115,7 +120,7 @@ export function createPreviewHandler(
             .toString('utf8')
             .replace(
               '<head>',
-              `<head><meta name="cheongyak-preview" content="${mode}">${kakaoKeyMeta(kakaoKey)}`,
+              `<head><meta name="cheongyak-preview" content="${mode}">${kakaoKeyMeta(kakaoKey)}${pushKeyMeta(pushKey)}`,
             );
           bytes = Buffer.from(
             publicReadOnly ? html : html.replace(/<link rel="manifest"[^>]*>/g, ''),

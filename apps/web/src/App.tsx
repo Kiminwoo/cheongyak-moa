@@ -32,6 +32,7 @@ import {
   NoticeDetail,
 } from './components.js';
 import DataConnections from './DataConnections.js';
+import { PushSettings, pushPublicKey } from './PushNotifications.js';
 import { LinesSkeleton, WorkspaceSkeleton } from './Skeleton.js';
 
 function useInstallation() {
@@ -185,7 +186,7 @@ export default function App({
     [filters, setFilters] = useState(defaultFilters),
     [month, setMonth] = useState<string | null>(null);
   const [modal, setModal] = useState<
-      { type: 'profile' | 'install' } | { type: 'detail'; id: string } | null
+      { type: 'profile' | 'install' | 'push' } | { type: 'detail'; id: string } | null
     >(null),
     [message, setMessage] = useState(''),
     [pending, setPending] = useState<Set<string>>(new Set()),
@@ -200,6 +201,7 @@ export default function App({
     'meta[name="cheongyak-preview"]',
   )?.content;
   const readOnly = data?.readOnly === true;
+  const pushKey = useMemo(pushPublicKey, []);
   const openProfile = () => {
     if (!data || readOnly) return;
     setModal({ type: 'profile' });
@@ -444,6 +446,7 @@ export default function App({
           }
         }
         onInstall={previewMode === 'protected' ? undefined : installApp}
+        onNotifications={pushKey ? () => setModal({ type: 'push' }) : undefined}
         installed={installed}
       />
       {readOnly && (
@@ -680,6 +683,22 @@ export default function App({
             requestFn={requestFn}
             regionStats={data?.regionStats}
             onMessage={setMessage}
+          />
+        </Modal>
+      )}
+      {modal?.type === 'push' && pushKey && (
+        <Modal onClose={closeModal} label="새 공고 알림">
+          <div className="dialog-top">
+            <h2>새 공고 알림</h2>
+            <button className="close-dialog" aria-label="닫기" onClick={closeModal}>
+              ×
+            </button>
+          </div>
+          <PushSettings
+            publicKey={pushKey}
+            installed={installed}
+            requestFn={requestFn}
+            onInstallGuide={() => setModal({ type: 'install' })}
           />
         </Modal>
       )}

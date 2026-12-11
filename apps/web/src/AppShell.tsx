@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { View, Filters, FilterChange, Profile } from '@cheongyak-moa/contracts';
 import { typeLabels, money } from './lib.js';
 import { Modal } from './Modal.js';
+import { BellIcon } from './PushNotifications.js';
 
 interface NavigationProps {
   readOnly?: boolean;
@@ -32,11 +33,13 @@ export function Header({
   onNavigate,
   favoriteCount,
   onInstall,
+  onNotifications,
   installed,
   readOnly,
   account,
 }: NavigationProps & {
   onInstall?: () => void;
+  onNotifications?: () => void;
   installed: boolean;
   account?: { role: 'admin' | 'client'; name?: string; logout: () => void };
 }) {
@@ -69,6 +72,14 @@ export function Header({
             <button className="local-chip account-logout" onClick={account.logout}>
               <span>{account.name ?? (account.role === 'admin' ? '관리자' : '고객')} ·</span>{' '}
               로그아웃
+            </button>
+          )}
+          {onNotifications && (
+            <button className="install-button notify-button" onClick={onNotifications}>
+              <span className="action-text">새 공고 알림</span>{' '}
+              <span aria-hidden="true">
+                <BellIcon />
+              </span>
             </button>
           )}
           {onInstall && (

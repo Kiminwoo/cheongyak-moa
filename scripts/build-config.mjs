@@ -102,6 +102,7 @@ export function apiOptions() {
           'snapshot-preview',
           'refresh-data',
           'publish-cloud-refresh',
+          'push-keys',
         ].map((name) => ['cli/' + name, join(root, `apps/api/src/cli/${name}.ts`)]),
       ),
     },
