@@ -36,6 +36,47 @@ async function currentSubscription() {
 
 const SUBSCRIPTION_PATH = '/api/push/subscription';
 
+// 휴대폰 브라우저에서 서비스 워커 준비·구독이 응답 없이 멈추면 '설정 중'에 갇히므로 단계별로 제한 시간을 둡니다.
+export function withTimeout<T>(promise: Promise<T>, ms: number, message: string) {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (cause: unknown) => {
+        clearTimeout(timer);
+        reject(cause instanceof Error ? cause : new Error(message));
+      },
+    );
+  });
+}
+
+// 등록된 서비스 워커가 없으면 직접 등록하고, 활성화될 때까지 기다립니다.
+async function activeRegistration(timeoutMs: number) {
+  const registration =
+    (await navigator.serviceWorker.getRegistration()) ??
+    (await navigator.serviceWorker.register('/sw.js'));
+  if (registration.active) return registration;
+  const worker = registration.installing ?? registration.waiting;
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
+    const check = () => {
+      if (registration.active) {
+        clearTimeout(timer);
+        resolve();
+      } else if (worker?.state === 'redundant') {
+        clearTimeout(timer);
+        reject(new Error('redundant'));
+      }
+    };
+    worker?.addEventListener('statechange', check);
+    check();
+  });
+  return registration;
+}
+
 export function BellIcon() {
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -94,17 +135,40 @@ export function PushSettings({
         setStatus('알림이 허용되지 않았어요. 휴대폰 설정에서 청약모아 알림을 켜 주세요.');
         return;
       }
-      const registration = await navigator.serviceWorker.ready;
-      const subscription =
-        (await registration.pushManager.getSubscription()) ??
-        (await registration.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: applicationServerKey(publicKey),
-        }));
-      await requestFn(SUBSCRIPTION_PATH, {
-        method: 'POST',
-        body: { subscription: subscription.toJSON() },
+      setStatus('앱 알림 기능을 준비하고 있어요…');
+      const registration = await activeRegistration(15_000).catch(() => {
+        throw new Error(
+          '앱 알림 기능을 준비하지 못했어요. 페이지를 새로고침하거나 앱을 완전히 닫았다가 다시 연 뒤 시도해 주세요. (1단계)',
+        );
       });
+      setStatus('휴대폰에 알림 주소를 요청하고 있어요…');
+      const subscription = await withTimeout(
+        registration.pushManager.getSubscription().then(
+          (current) =>
+            current ??
+            registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: applicationServerKey(publicKey),
+            }),
+        ),
+        20_000,
+        '휴대폰 알림 서비스가 응답하지 않아요. 인터넷 연결을 확인하고 다시 시도해 주세요. (2단계)',
+      ).catch((cause: unknown) => {
+        if (cause instanceof Error && cause.message.endsWith('(2단계)')) throw cause;
+        const name = cause instanceof Error ? cause.name : 'Error';
+        throw new Error(
+          `휴대폰에서 알림 주소를 받지 못했어요. 잠시 후 다시 시도해 주세요. (2단계 · ${name})`,
+        );
+      });
+      setStatus('알림 설정을 저장하고 있어요…');
+      await withTimeout(
+        requestFn(SUBSCRIPTION_PATH, {
+          method: 'POST',
+          body: { subscription: subscription.toJSON() },
+        }),
+        15_000,
+        '알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요. (3단계)',
+      );
       setSubscribed(true);
       setStatus('새 공고 알림을 켰어요. 매일 새 공고가 반영되면 알려드릴게요.');
     } catch (cause) {
