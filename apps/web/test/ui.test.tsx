@@ -522,6 +522,7 @@ async function mount(t, render) {
     navigator: w.navigator,
     HTMLElement: w.HTMLElement,
     Event: w.Event,
+    FormData: w.FormData,
     IS_REACT_ACT_ENVIRONMENT: true,
   })) {
     prior.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
@@ -572,6 +573,45 @@ test('카카오 로그인이 켜져 있으면 카카오 버튼을 먼저 보여�
   assert.equal(button.getAttribute('href'), '/api/auth/kakao');
   assert.match(button.textContent, /카카오 로그인/);
   assert.equal(gate.querySelector('details.account-admin').open, false);
+});
+
+test('카카오 로그인 버튼을 누르면 바로 로딩 표시를 띄우고 다시 누를 수 없게 한다', async (t) => {
+  const { default: AccountGate } = await import('../src/AccountGate.js');
+  const gate = await mount(t, () => (
+    <AccountGate requestFn={async () => ({ role: null, kakao: true })} />
+  ));
+  // 테스트 브라우저가 실제로 카카오 주소로 이동하지 않게 막습니다.
+  window.addEventListener('click', (event) => event.preventDefault());
+  const button = gate.querySelector('a.kakao-login');
+  assert.equal(button.querySelector('.btn-spinner'), null);
+  await act(async () => button.click());
+  assert.ok(button.querySelector('.btn-spinner'), '버튼 오른쪽에 로딩 원을 보여준다');
+  assert.match(button.textContent, /카카오 로그인 중/);
+  assert.equal(button.getAttribute('aria-disabled'), 'true');
+  assert.equal(gate.querySelector('form button[type="submit"]').disabled, true);
+});
+
+test('계정 로그인 중에는 버튼 오른쪽에 로딩 표시를 띄우고 버튼을 잠근다', async (t) => {
+  const { default: AccountGate } = await import('../src/AccountGate.js');
+  let failLogin;
+  const requestFn = (path) =>
+    path === '/api/login'
+      ? new Promise((_, reject) => {
+          failLogin = reject;
+        })
+      : Promise.resolve({ role: null });
+  const gate = await mount(t, () => <AccountGate requestFn={requestFn} />);
+  const form = gate.querySelector('form');
+  form.querySelector('#account-name').value = 'admin';
+  form.querySelector('#account-password').value = 'secret';
+  await act(async () => form.requestSubmit());
+  const submit = form.querySelector('button[type="submit"]');
+  assert.equal(submit.disabled, true);
+  assert.ok(submit.querySelector('.btn-spinner'));
+  assert.match(submit.textContent, /로그인 중/);
+  await act(async () => failLogin(new Error('계정 정보가 맞지 않습니다.')));
+  assert.equal(submit.disabled, false);
+  assert.equal(submit.querySelector('.btn-spinner'), null);
 });
 
 test('카카오 로그인이 꺼져 있으면 기존 계정 로그인 폼을 펼쳐 둔다', async (t) => {
