@@ -1744,6 +1744,41 @@ dialog::backdrop {
   min-height: 44px;
   margin-top: 0.6rem;
 }
+.account-card .primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+/* 로그인 진행 중: 버튼 글자 오른쪽에 도는 원을 띄우고 다시 누를 수 없게 흐리게 둡니다. */
+.btn-spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: btn-spin 0.7s linear infinite;
+}
+@keyframes btn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn-spinner {
+    animation-duration: 1.6s;
+  }
+}
+.kakao-login[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.75;
+  pointer-events: none;
+}
+.account-card .primary:disabled {
+  cursor: progress;
+  opacity: 0.75;
+}
 .account-card [role='alert'] {
   color: var(--red-800);
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { FormEvent, MouseEvent } from 'react';
 import { errorMessage, isRecord } from '@cheongyak-moa/contracts';
 import type { AccountRole, RequestFn } from '@cheongyak-moa/contracts';
 import { request } from './lib.js';
@@ -36,6 +36,7 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
   const [kakao, setKakao] = useState(false);
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [kakaoBusy, setKakaoBusy] = useState(false);
   const [error, setError] = useState(takeLoginResult);
   useEffect(() => {
     const controller = new AbortController();
@@ -55,6 +56,15 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
     return () => controller.abort();
   }, [requestFn]);
 
+  // 카카오로 넘어갔다가 뒤로 가기로 돌아오면 브라우저가 이전 화면을 그대로 되살리므로 로딩 표시를 끕니다.
+  useEffect(() => {
+    const reset = (event: PageTransitionEvent) => {
+      if (event.persisted) setKakaoBusy(false);
+    };
+    window.addEventListener('pageshow', reset);
+    return () => window.removeEventListener('pageshow', reset);
+  }, []);
+
   const sessionRequest = useCallback<RequestFn>(
     async (path, options) => {
       try {
@@ -72,6 +82,7 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
 
   async function login(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy || kakaoBusy) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     setBusy(true);
@@ -95,6 +106,16 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
     setName('');
     setError('');
   }
+  // 카카오 버튼은 누르자마자 로딩을 보여주고, 카카오 화면으로 넘어가기 전 다시 누르는 것을 막습니다.
+  function startKakao(event: MouseEvent<HTMLAnchorElement>) {
+    if (busy || kakaoBusy) {
+      event.preventDefault();
+      return;
+    }
+    setKakaoBusy(true);
+    setError('');
+  }
+  const pending = busy || kakaoBusy;
   if (role)
     return <App requestFn={sessionRequest} account={{ role, name: name || undefined, logout }} />;
   // 로그인 여부를 확인하는 동안에는 빈 로그인 폼 대신 화면 틀을 보여줍니다.
@@ -106,9 +127,16 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
         <h1 id="login-title">청약모아 로그인</h1>
         <p className="account-subtitle">흩어진 청약 공고를 한곳에서 확인하세요.</p>
         {kakao && (
-          <a className="kakao-login" href="/api/auth/kakao">
+          <a
+            className="kakao-login"
+            href="/api/auth/kakao"
+            onClick={startKakao}
+            aria-disabled={pending || undefined}
+            aria-busy={kakaoBusy || undefined}
+          >
             <KakaoSymbol />
-            <span>카카오 로그인</span>
+            <span>{kakaoBusy ? '카카오 로그인 중…' : '카카오 로그인'}</span>
+            {kakaoBusy && <span className="btn-spinner" aria-hidden="true" />}
           </a>
         )}
         {kakao && (
@@ -136,8 +164,14 @@ export default function AccountGate({ requestFn = request }: { requestFn?: Reque
               required
               disabled={busy}
             />
-            <button type="submit" className="primary" disabled={!ready || busy}>
-              {busy ? '로그인 중…' : '로그인'}
+            <button
+              type="submit"
+              className="primary"
+              disabled={!ready || pending}
+              aria-busy={busy || undefined}
+            >
+              <span>{busy ? '로그인 중…' : '로그인'}</span>
+              {busy && <span className="btn-spinner" aria-hidden="true" />}
             </button>
           </form>
         </details>
