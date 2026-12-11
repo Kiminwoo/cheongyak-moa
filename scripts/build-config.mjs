@@ -103,6 +103,7 @@ export function apiOptions() {
           'refresh-data',
           'publish-cloud-refresh',
           'push-keys',
+          'push-test',
         ].map((name) => ['cli/' + name, join(root, `apps/api/src/cli/${name}.ts`)]),
       ),
     },

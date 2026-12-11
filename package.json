@@ -42,6 +42,8 @@
     "accounts:create": "node apps/api/dist/cli/create-accounts.mjs",
     "prepush:keys": "npm run build:api",
     "push:keys": "node apps/api/dist/cli/push-keys.mjs",
+    "prepush:test": "npm run build:api",
+    "push:test": "node apps/api/dist/cli/push-test.mjs",
     "precoverage": "npm run build:api",
     "coverage": "node --experimental-sqlite apps/api/dist/cli/coverage.mjs",
     "collect:ih": "npm run collect:local -- --ih",

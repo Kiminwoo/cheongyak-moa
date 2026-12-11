@@ -49,6 +49,8 @@ JavaScript 키는 브라우저에 공개되는 값이며, 키가 있을 때만 �
 3. Vercel **Settings → Environment Variables**에 `VAPID_PUBLIC_KEY`를 넣고 다시 배포합니다. 비공개 키는 Vercel에 넣지 않습니다.
 4. GitHub 저장소 **Settings → Secrets and variables → Actions**에 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`을 등록합니다. 저장소 값은 Vercel의 Upstash 환경변수 화면에서 복사합니다.
 
+설정 후 휴대폰에서 알림을 켠 다음, GitHub **Actions → Send test push notification → Run workflow**로 테스트 알림을 보낼 수 있습니다. 알림을 켠 기기가 없거나 전달에 실패하면 실행이 실패로 표시됩니다.
+
 공개키와 저장소가 모두 연결된 배포에서만 헤더에 **새 공고 알림** 버튼이 나타납니다. 키를 바꾸면 기존 구독은 더 이상 받을 수 없으므로 사용자가 알림을 다시 켜야 합니다.
 
 ## 휴대폰에 설치
