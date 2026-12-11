@@ -2029,3 +2029,19 @@ dialog::backdrop {
 .account-admin[open] summary {
   margin-bottom: 0.75rem;
 }
+
+/* 새 공고 알림 */
+.notify-button svg {
+  vertical-align: -3px;
+}
+.push-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 8px;
+}
+.push-state {
+  font-weight: 700;
+  color: var(--green);
+}

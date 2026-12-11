@@ -53,6 +53,10 @@ export function snapshotPublisher(token: string, fetchFn = fetch) {
         }),
       });
       if (!response.ok) throw new Error(`운영 사본 발행 실패 (HTTP ${response.status})`);
+      // 발행 커밋 SHA는 배포 완료 확인에만 사용합니다. 응답 형식이 달라도 발행은 성공입니다.
+      const result: unknown = await response.json().catch(() => null);
+      const commit = isRecord(result) && isRecord(result.commit) ? result.commit.sha : null;
+      return typeof commit === 'string' && /^[a-f0-9]{40}$/.test(commit) ? commit : null;
     },
   };
 }

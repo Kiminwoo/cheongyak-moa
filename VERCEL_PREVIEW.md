@@ -33,6 +33,26 @@ Vercel에서는 임시 고객 또는 관리자 계정으로 로그인해 공고 
 
 JavaScript 키는 브라우저에 공개되는 값이며, 키가 있을 때만 화면에 카카오 SDK(t1.kakaocdn.net, SRI 고정)와 공유 창을 허용합니다.
 
+## 새 공고 휴대폰 알림
+
+매일 공고 수집(GitHub Actions)이 새 공개 사본을 발행하면, 직전 사본에 없던 접수 예정·접수 중 공고를 골라 알림을 켠 휴대폰에 보냅니다. 발행 커밋의 Vercel 배포가 끝난 뒤(최대 6분 대기) 보내므로 알림을 누르면 새 공고가 보입니다. 알림 설정이 없거나 발송이 실패해도 공고 발행은 그대로 진행됩니다.
+
+- **Android**: Chrome에서 헤더의 **새 공고 알림**을 눌러 켭니다. 홈 화면에 설치하면 앱 알림처럼 표시됩니다.
+- **iPhone·iPad(iOS 16.4 이상)**: Safari **공유 → 홈 화면에 추가** 후, 홈 화면 아이콘으로 연 앱에서 **새 공고 알림**을 켭니다. Safari 탭에서는 켤 수 없습니다.
+
+저장하는 정보는 브라우저가 만든 알림 주소(구독 정보)뿐이며, 알림을 끄거나 주소가 만료되면 삭제합니다.
+
+### 설정
+
+1. 로컬에서 `npm run push:keys`를 실행합니다. 키는 Git 제외 경로 `data/vapid-keys.txt`에만 저장되며 화면에 비공개 키를 출력하지 않습니다.
+2. Vercel 프로젝트 **Storage**에서 **Upstash for Redis**(Marketplace)를 만들어 이 프로젝트에 연결합니다. `KV_REST_API_URL`·`KV_REST_API_TOKEN` 환경변수가 자동으로 추가됩니다(`UPSTASH_REDIS_REST_URL`·`UPSTASH_REDIS_REST_TOKEN` 이름도 인식합니다).
+3. Vercel **Settings → Environment Variables**에 `VAPID_PUBLIC_KEY`를 넣고 다시 배포합니다. 비공개 키는 Vercel에 넣지 않습니다.
+4. GitHub 저장소 **Settings → Secrets and variables → Actions**에 `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `KV_REST_API_URL`, `KV_REST_API_TOKEN`을 등록합니다. 저장소 값은 Vercel의 Upstash 환경변수 화면에서 복사합니다.
+
+설정 후 휴대폰에서 알림을 켠 다음, GitHub **Actions → Send test push notification → Run workflow**로 테스트 알림을 보낼 수 있습니다. 알림을 켠 기기가 없거나 전달에 실패하면 실행이 실패로 표시됩니다.
+
+공개키와 저장소가 모두 연결된 배포에서만 헤더에 **새 공고 알림** 버튼이 나타납니다. 키를 바꾸면 기존 구독은 더 이상 받을 수 없으므로 사용자가 알림을 다시 켜야 합니다.
+
 ## 휴대폰에 설치
 
 - **Android**에서 공개 HTTPS 주소를 Chrome으로 엽니다. 화면의 **앱 설치 안내**를 누르거나 Chrome 메뉴에서 **홈 화면에 추가** 또는 **앱 설치**를 선택합니다.

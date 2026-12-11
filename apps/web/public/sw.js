@@ -1,6 +1,6 @@
 // 버전 변경 시 화면 캐시만 교체합니다. API·개인정보는 절대 캐시하지 않습니다.
 const CACHE_PREFIX = 'cheongyak-moa-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'react-v0.3.1';
+const CACHE_NAME = CACHE_PREFIX + 'react-v0.4.0';
 const SHELL = [
   '/',
   '/app.js',
@@ -61,5 +61,49 @@ self.addEventListener('fetch', (event) => {
             headers: { 'Content-Type': 'text/plain; charset=utf-8' },
           }),
       ),
+  );
+});
+
+// 새 공고 알림. 이 서비스 안의 경로만 열고, 알림 내용은 화면에 보여줄 문구만 사용합니다.
+const safePath = (value) => {
+  try {
+    const url = new URL(typeof value === 'string' ? value : '/', self.location.origin);
+    return url.origin === self.location.origin ? url.pathname + url.search : '/';
+  } catch {
+    return '/';
+  }
+};
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = {};
+  }
+  const text = (value, fallback) => (typeof value === 'string' && value ? value : fallback);
+  event.waitUntil(
+    self.registration.showNotification(text(data.title, '청약모아'), {
+      body: text(data.body, '새 청약 공고가 올라왔어요.'),
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: text(data.tag, 'new-notices'),
+      lang: 'ko-KR',
+      data: { url: safePath(data.url) },
+    }),
+  );
+});
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const path = safePath(event.notification.data && event.notification.data.url);
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const open = windows.find((client) => new URL(client.url).origin === self.location.origin);
+      if (open && 'navigate' in open)
+        return open
+          .navigate(path)
+          .then((client) => (client || open).focus())
+          .catch(() => self.clients.openWindow(path));
+      return self.clients.openWindow(path);
+    }),
   );
 });

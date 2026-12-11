@@ -16,6 +16,8 @@ async function setup(
     results = false,
     role = null,
     cloudRefreshEnabled = true,
+    pushKey = null,
+    beforeRender = null,
   } = {},
 ) {
   const w = new Window({ url: 'http://localhost:4310' });
@@ -247,6 +249,13 @@ async function setup(
     return structuredClone(data);
   };
   const account = role ? { role, logout: async () => {} } : undefined;
+  if (pushKey) {
+    const meta = w.document.createElement('meta');
+    meta.setAttribute('name', 'cheongyak-push-key');
+    meta.setAttribute('content', pushKey);
+    w.document.head.append(meta);
+  }
+  beforeRender?.(w);
   await act(async () => root.render(<App requestFn={requestFn} account={account} />));
   t.after(async () => {
     await act(async () => root.unmount());
@@ -627,4 +636,74 @@ test('카카오 JavaScript 키 meta가 있으면 카카오톡 공유 버튼을 �
   await act(async () => container.querySelector('.card-title').click());
   assert.ok(container.querySelector('.kakao-share').textContent.includes('카카오톡 공유'));
   assert.ok(container.textContent.includes('링크 공유'));
+});
+
+test('알림 공개키가 없으면 새 공고 알림 버튼을 숨긴다', async (t) => {
+  const { container } = await setup(t, { readOnly: true });
+  assert.equal(container.querySelector('.notify-button'), null);
+});
+
+test('알림을 지원하지 않는 브라우저에서는 설치·브라우저 안내를 보여준다', async (t) => {
+  const { container } = await setup(t, { readOnly: true, pushKey: 'BPublicKey' });
+  await act(async () => container.querySelector('.notify-button').click());
+  assert.ok(container.textContent.includes('이 브라우저에서는 알림을 받을 수 없어요'));
+});
+
+test('새 공고 알림 받기는 권한 허용 후 구독을 서버에 저장하고 끌 수 있다', async (t) => {
+  const key =
+    'BOrd0jW2vAvC3kQiM4Pd5eEb2zA0n3m7DXJmJ3TXVUvVkzeSKY8E0yOmJwXJcTdNkM6dJ3a3l6UoXBGx1UR8MdA';
+  let subscription = null;
+  const subscribed = [];
+  const { container, calls } = await setup(t, {
+    readOnly: true,
+    pushKey: key,
+    beforeRender: (w) => {
+      const pushManager = {
+        getSubscription: async () => subscription,
+        subscribe: async (options) => {
+          subscribed.push(options);
+          subscription = {
+            endpoint: 'https://fcm.googleapis.com/fcm/send/test',
+            toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test', keys: {} }),
+            unsubscribe: async () => {
+              subscription = null;
+              return true;
+            },
+          };
+          return subscription;
+        },
+      };
+      const registration = { pushManager };
+      Object.defineProperty(w, 'isSecureContext', { value: true, configurable: true });
+      Object.defineProperty(w, 'PushManager', { value: function () {}, configurable: true });
+      Object.defineProperty(w, 'Notification', {
+        value: { permission: 'default', requestPermission: async () => 'granted' },
+        configurable: true,
+      });
+      Object.defineProperty(w.navigator, 'serviceWorker', {
+        value: { ready: Promise.resolve(registration), getRegistration: async () => registration },
+        configurable: true,
+      });
+    },
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  const enable = [...container.querySelectorAll('.push-settings button')].find(
+    (b) => b.textContent === '새 공고 알림 받기',
+  );
+  await act(async () => enable.click());
+  assert.equal(subscribed[0].userVisibleOnly, true);
+  assert.equal(subscribed[0].applicationServerKey.length, 65);
+  const saved = calls.find((call) => call.path === '/api/push/subscription');
+  assert.equal(saved.method, 'POST');
+  assert.equal(saved.body.subscription.endpoint, 'https://fcm.googleapis.com/fcm/send/test');
+  assert.ok(container.textContent.includes('알림 켜짐'));
+  const disable = [...container.querySelectorAll('.push-settings button')].find(
+    (b) => b.textContent === '알림 끄기',
+  );
+  await act(async () => disable.click());
+  const removed = calls.filter((call) => call.path === '/api/push/subscription').at(-1);
+  assert.equal(removed.method, 'DELETE');
+  assert.equal(removed.body.endpoint, 'https://fcm.googleapis.com/fcm/send/test');
+  assert.equal(subscription, null);
+  assert.ok(container.textContent.includes('알림 꺼짐'));
 });

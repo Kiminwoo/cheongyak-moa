@@ -12,6 +12,9 @@ import type { TemporaryAccount } from './core/accounts.js';
 import accounts from './core/temporary-accounts.json' with { type: 'json' };
 import { cloudRefreshJobs } from './core/cloud-jobs.js';
 import { summarizeQuality } from './core/data-quality.js';
+import { pushStoreFromEnv } from './core/push-store.js';
+import { vapidPublicKeyFromEnv } from './core/web-push.js';
+import { handlePushRoute } from './push-http.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const config = JSON.parse(readFileSync(join(root, 'access.json'), 'utf8')) as PreviewAccess;
@@ -22,10 +25,14 @@ const auth = createAccountAuth(accounts as TemporaryAccount[], {
   kakao: kakao ? createKakaoAuth(kakao) : null,
 });
 const refreshJobs = cloudRefreshJobs(process.env);
+// 공개키와 구독 저장소가 모두 있을 때만 화면에 알림 받기 버튼을 노출합니다.
+const pushStore = pushStoreFromEnv(process.env);
+const pushPublicKey = pushStore ? vapidPublicKeyFromEnv(process.env) : null;
 const handler = createPreviewHandler({
   ...config,
   accountLogin: config.publicReadOnly,
   kakaoJavaScriptKey: kakaoJavaScriptKeyFromEnv(process.env),
+  pushPublicKey,
   webDirectory: join(root, 'web'),
   data: () => {
     const today = koreaToday();
@@ -53,6 +60,13 @@ export default async function vercelPreview(req: IncomingMessage, res: ServerRes
   req.url = path + url.search;
   if (config.publicReadOnly) {
     if (await auth.handle(req, res, path)) return;
+    if (
+      await handlePushRoute(req, res, path, {
+        store: pushPublicKey ? pushStore : null,
+        signedIn: auth.session(req) !== null,
+      })
+    )
+      return;
     if (path === '/api/bootstrap' || path.startsWith('/api/admin/')) {
       const role = auth.session(req);
       const json = (status: number, payload: unknown) => {
