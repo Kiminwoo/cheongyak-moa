@@ -129,7 +129,17 @@ export function PushSettings({
     setStatus('');
     try {
       // iPhone은 버튼을 누른 직후에만 권한 요청 창을 띄울 수 있어 가장 먼저 요청합니다.
-      const result = await window.Notification.requestPermission();
+      // 설치한 Android 앱(독립 화면)에서는 Chrome이 권한 창을 주소창 아이콘으로만 띄워
+      // 화면에 보이지 않을 수 있어, 응답이 없으면 설정에서 허용하도록 안내합니다.
+      setStatus('알림 허용 창을 띄웠어요. 휴대폰 화면에서 ‘허용’을 눌러 주세요.');
+      const result =
+        window.Notification.permission === 'granted'
+          ? 'granted'
+          : await withTimeout(
+              window.Notification.requestPermission(),
+              30_000,
+              '알림 허용 창이 나타나지 않았어요. Chrome 브라우저에서 사이트를 열어 알림을 켜면 설치한 앱에도 함께 적용돼요. 또는 휴대폰 설정 → 애플리케이션 → 청약모아 → 알림을 허용한 뒤 다시 눌러 주세요. (권한)',
+            );
       setPermission(result);
       if (result !== 'granted') {
         setStatus('알림이 허용되지 않았어요. 휴대폰 설정에서 청약모아 알림을 켜 주세요.');
