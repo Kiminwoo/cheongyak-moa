@@ -673,7 +673,7 @@ test('새 공고 알림 받기는 권한 허용 후 구독을 서버에 저장�
           return subscription;
         },
       };
-      const registration = { pushManager };
+      const registration = { pushManager, active: { state: 'activated' } };
       Object.defineProperty(w, 'isSecureContext', { value: true, configurable: true });
       Object.defineProperty(w, 'PushManager', { value: function () {}, configurable: true });
       Object.defineProperty(w, 'Notification', {
@@ -706,4 +706,45 @@ test('새 공고 알림 받기는 권한 허용 후 구독을 서버에 저장�
   assert.equal(removed.body.endpoint, 'https://fcm.googleapis.com/fcm/send/test');
   assert.equal(subscription, null);
   assert.ok(container.textContent.includes('알림 꺼짐'));
+});
+
+test('휴대폰이 알림 주소를 주지 않으면 설정 중에 멈추지 않고 단계와 함께 안내한다', async (t) => {
+  const key =
+    'BOrd0jW2vAvC3kQiM4Pd5eEb2zA0n3m7DXJmJ3TXVUvVkzeSKY8E0yOmJwXJcTdNkM6dJ3a3l6UoXBGx1UR8MdA';
+  const { container, calls } = await setup(t, {
+    readOnly: true,
+    pushKey: key,
+    beforeRender: (w) => {
+      const registration = {
+        active: { state: 'activated' },
+        pushManager: {
+          getSubscription: async () => null,
+          subscribe: async () => {
+            throw Object.assign(new Error('push service error'), { name: 'AbortError' });
+          },
+        },
+      };
+      Object.defineProperty(w, 'isSecureContext', { value: true, configurable: true });
+      Object.defineProperty(w, 'PushManager', { value: function () {}, configurable: true });
+      Object.defineProperty(w, 'Notification', {
+        value: { permission: 'default', requestPermission: async () => 'granted' },
+        configurable: true,
+      });
+      Object.defineProperty(w.navigator, 'serviceWorker', {
+        value: { getRegistration: async () => registration },
+        configurable: true,
+      });
+    },
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  const enable = [...container.querySelectorAll('.push-settings button')].find(
+    (b) => b.textContent === '새 공고 알림 받기',
+  );
+  await act(async () => enable.click());
+  assert.ok(container.textContent.includes('2단계 · AbortError'));
+  assert.ok(container.textContent.includes('새 공고 알림 받기'));
+  assert.equal(
+    calls.some((call) => call.path === '/api/push/subscription'),
+    false,
+  );
 });
