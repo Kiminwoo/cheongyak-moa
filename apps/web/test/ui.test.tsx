@@ -789,7 +789,10 @@ test('휴대폰이 알림 주소를 주지 않으면 설정 중에 멈추지 않
   );
 });
 
-function pushBrowser(w, { userAgent, permission = 'default', request = async () => 'granted' }) {
+function pushBrowser(
+  w,
+  { userAgent, permission = 'default', request = async () => 'granted', getRegistration = null },
+) {
   const registration = {
     active: { state: 'activated' },
     pushManager: { getSubscription: async () => null, subscribe: async () => null },
@@ -802,7 +805,7 @@ function pushBrowser(w, { userAgent, permission = 'default', request = async () 
     configurable: true,
   });
   Object.defineProperty(w.navigator, 'serviceWorker', {
-    value: { getRegistration: async () => registration },
+    value: { getRegistration: getRegistration ?? (async () => registration) },
     configurable: true,
   });
 }
@@ -845,4 +848,30 @@ test('이미 차단된 Chrome에서는 버튼을 누르기 전에 Chrome 설정 
   assert.ok(guide.textContent.includes('알림이 차단되어'));
   assert.ok(guide.textContent.includes('브라우저: Chrome'));
   assert.ok(guide.textContent.includes('조용한 메시지 사용'));
+});
+
+test('설치한 Galaxy Chrome 앱에서 서비스 워커가 응답하지 않아도 설정 중에 멈추지 않는다', async (t) => {
+  let calls = 0;
+  const { container } = await setup(t, {
+    readOnly: true,
+    pushKey: 'BPublicKey',
+    beforeRender: (w) =>
+      pushBrowser(w, {
+        userAgent: chromeUA,
+        permission: 'granted',
+        // 첫 확인은 답하지만, 알림 받기를 누른 뒤의 등록 조회는 영원히 응답하지 않는 휴대폰을 흉내 냅니다.
+        getRegistration: () => (++calls === 1 ? Promise.resolve(undefined) : new Promise(() => {})),
+      }),
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const enable = [...container.querySelectorAll('.push-settings button')].find(
+    (b) => b.textContent === '새 공고 알림 받기',
+  );
+  await act(async () => enable.click());
+  assert.ok(container.textContent.includes('설정 중…'));
+  await act(async () => t.mock.timers.tick(15_000));
+  assert.ok(container.textContent.includes('(1단계)'));
+  assert.ok(container.textContent.includes('새 공고 알림 받기'));
+  assert.ok(container.querySelector('.push-version').textContent.startsWith('앱 버전'));
 });

@@ -1,6 +1,7 @@
 // 버전 변경 시 화면 캐시만 교체합니다. API·개인정보는 절대 캐시하지 않습니다.
+// 빌드할 때 __BUILD_ID__를 화면 코드 해시로 바꿔, 배포마다 브라우저가 새 버전을 감지하게 합니다.
 const CACHE_PREFIX = 'cheongyak-moa-shell-';
-const CACHE_NAME = CACHE_PREFIX + 'react-v0.4.0';
+const CACHE_NAME = CACHE_PREFIX + 'react-__BUILD_ID__';
 const SHELL = [
   '/',
   '/app.js',
@@ -15,10 +16,20 @@ const SHELL = [
 ];
 const ALLOWED = new Set(SHELL);
 self.addEventListener('install', (event) => {
+  // 파일 하나가 실패해도 설치는 끝나게 합니다. 설치가 실패하면 알림을 켤 수 없습니다.
   event.waitUntil(
     caches
       .open(CACHE_NAME)
-      .then((cache) => cache.addAll(SHELL))
+      .then((cache) =>
+        Promise.allSettled(
+          SHELL.map((path) =>
+            fetch(path, { cache: 'no-store' }).then((response) =>
+              response.ok ? cache.put(path, response) : undefined,
+            ),
+          ),
+        ),
+      )
+      .catch(() => undefined)
       .then(() => self.skipWaiting()),
   );
 });

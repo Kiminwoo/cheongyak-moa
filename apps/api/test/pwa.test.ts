@@ -6,16 +6,23 @@ import vm from 'node:vm';
 import { createApp } from '../src/server.js';
 import { Store } from '../src/core/store.js';
 const script = readFileSync(join(process.cwd(), 'apps/web/public/sw.js'), 'utf8');
-function worker() {
+function worker(fail = '') {
   const handlers = {},
     saved = [],
-    deleted = [];
-  const cache = { addAll: async (urls) => saved.push(...urls), put: async () => {} };
+    deleted = [],
+    state = { skipped: false };
+  const cache = {
+    put: async (path) => {
+      saved.push(typeof path === 'string' ? path : path.url);
+    },
+  };
   const context = {
     self: {
       location: { origin: 'http://localhost' },
       addEventListener: (type, fn) => (handlers[type] = fn),
-      skipWaiting: async () => {},
+      skipWaiting: async () => {
+        state.skipped = true;
+      },
       clients: { claim: async () => {} },
     },
     caches: {
@@ -26,10 +33,13 @@ function worker() {
     },
     URL,
     Response,
-    fetch: async () => new Response('asset'),
+    fetch: async (path) => {
+      if (path === fail) throw new Error('offline');
+      return new Response('asset');
+    },
   };
   vm.runInNewContext(script, context);
-  return { handlers, saved, deleted };
+  return { handlers, saved, deleted, state };
 }
 test('PWA는 화면 파일만 사전 저장한다', async () => {
   const w = worker();
@@ -39,6 +49,19 @@ test('PWA는 화면 파일만 사전 저장한다', async () => {
   assert.ok(w.saved.includes('/app.js'));
   assert.ok(w.saved.includes('/responsive.css'));
   assert.ok(w.saved.every((path) => !path.startsWith('/api/')));
+  assert.equal(w.state.skipped, true);
+});
+test('PWA 설치는 파일 하나를 못 받아도 멈추지 않고 새 버전으로 넘어간다', async () => {
+  const w = worker('/responsive.css');
+  let pending;
+  w.handlers.install({ waitUntil: (p) => (pending = p) });
+  await pending;
+  assert.ok(w.saved.includes('/app.js'));
+  assert.ok(!w.saved.includes('/responsive.css'));
+  assert.equal(w.state.skipped, true);
+});
+test('Service Worker 캐시 이름에는 빌드마다 달라지는 버전이 들어간다', () => {
+  assert.match(script, /CACHE_PREFIX \+ 'react-__BUILD_ID__'/);
 });
 test('PWA는 API·POST·외부 요청을 가로채거나 캐시하지 않는다', () => {
   const w = worker();

@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
-import { existsSync, readFileSync, cpSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, cpSync, mkdirSync, readdirSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { dirname, extname, join, resolve, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 export const root = fileURLToPath(new URL('../', import.meta.url));
@@ -52,6 +53,31 @@ export function workspaceResolver(externalPackages = false) {
     },
   };
 }
+// 화면 코드가 바뀔 때만 달라지는 빌드 번호입니다. sw.js에 넣어 설치한 앱도 새 버전을 감지하게 합니다.
+// 데이터 사본만 바뀐 배포에서는 그대로라 매일 새 버전 안내가 뜨지 않습니다.
+export function webBuildId() {
+  const hash = createHash('sha256');
+  const walk = (folder) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true }).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    )) {
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name !== 'app.js' && entry.name !== 'app.js.map') {
+        hash.update(path.slice(root.length).replaceAll('\\', '/'));
+        hash.update(readFileSync(path));
+      }
+    }
+  };
+  for (const folder of [
+    'apps/web/src',
+    'apps/web/public',
+    'packages/contracts/src',
+    'packages/domain/src',
+  ])
+    walk(join(root, folder));
+  return hash.digest('hex').slice(0, 12);
+}
 export function copyWebAssets() {
   const output = join(root, 'apps/web/dist');
   mkdirSync(output, { recursive: true });
@@ -59,6 +85,8 @@ export function copyWebAssets() {
     recursive: true,
     filter: (path) => !['app.js', 'app.js.map'].includes(basename(path)),
   });
+  const worker = join(output, 'sw.js');
+  writeFileSync(worker, readFileSync(worker, 'utf8').replaceAll('__BUILD_ID__', webBuildId()));
 }
 export function webOptions() {
   return {
@@ -73,7 +101,10 @@ export function webOptions() {
     tsconfigRaw: {},
     format: 'esm',
     target: 'es2022',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      __BUILD_ID__: JSON.stringify(webBuildId()),
+    },
     plugins: [workspaceResolver()],
     logLevel: 'info',
   };
