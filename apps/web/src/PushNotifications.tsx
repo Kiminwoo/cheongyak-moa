@@ -1,6 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { errorMessage } from '@cheongyak-moa/contracts';
 import type { RequestFn } from '@cheongyak-moa/contracts';
+
+declare const __BUILD_ID__: string | undefined;
+// 휴대폰에서 어느 버전이 실행 중인지 확인할 수 있게 알림 창 아래에 표시합니다.
+export const BUILD_ID = typeof __BUILD_ID__ === 'string' ? __BUILD_ID__ : 'dev';
 
 // 공개 화면에서 서버가 알림 공개키를 넣어 준 경우에만 알림 기능을 노출합니다.
 export const pushPublicKey = () =>
@@ -24,9 +28,15 @@ export function pushSupport(installed: boolean): PushSupport {
 
 export type BrowserKind = 'samsung' | 'chrome' | 'ios' | 'other';
 
-export function detectBrowser(userAgent = navigator.userAgent): BrowserKind {
+// iPadOS는 데스크톱 Safari처럼 Mac으로 소개하므로 터치 지원 여부로 구분합니다.
+export function detectBrowser(
+  userAgent = navigator.userAgent,
+  platform = navigator.platform,
+  touchPoints = navigator.maxTouchPoints ?? 0,
+): BrowserKind {
   if (/SamsungBrowser\//.test(userAgent)) return 'samsung';
-  if (/iPhone|iPad|iPod/.test(userAgent)) return 'ios';
+  if (/iPhone|iPad|iPod/.test(userAgent) || (platform === 'MacIntel' && touchPoints > 1))
+    return 'ios';
   if (/Chrome\//.test(userAgent) && !/Edg\/|OPR\/|Whale\//.test(userAgent)) return 'chrome';
   return 'other';
 }
@@ -110,9 +120,15 @@ export function applicationServerKey(key: string) {
   return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
 }
 
+// 서비스 워커 호출이 응답하지 않는 휴대폰이 있어 모든 호출에 제한 시간을 둡니다.
 async function currentSubscription() {
-  const registration = await navigator.serviceWorker.getRegistration();
-  return (await registration?.pushManager.getSubscription()) ?? null;
+  return withTimeout(
+    navigator.serviceWorker
+      .getRegistration()
+      .then((registration) => registration?.pushManager.getSubscription() ?? null),
+    8_000,
+    'timeout',
+  ).then((subscription) => subscription ?? null);
 }
 
 const SUBSCRIPTION_PATH = '/api/push/subscription';
@@ -136,9 +152,13 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, message: string)
 
 // 등록된 서비스 워커가 없으면 직접 등록하고, 활성화될 때까지 기다립니다.
 async function activeRegistration(timeoutMs: number) {
-  const registration =
-    (await navigator.serviceWorker.getRegistration()) ??
-    (await navigator.serviceWorker.register('/sw.js'));
+  const registration = await withTimeout(
+    navigator.serviceWorker
+      .getRegistration()
+      .then((current) => current ?? navigator.serviceWorker.register('/sw.js')),
+    timeoutMs,
+    'timeout',
+  );
   if (registration.active) return registration;
   const worker = registration.installing ?? registration.waiting;
   await new Promise<void>((resolve, reject) => {
@@ -191,6 +211,7 @@ export function PushSettings({
     [busy, setBusy] = useState(false),
     [status, setStatus] = useState(''),
     [problem, setProblem] = useState<PermissionProblem | null>(null);
+  const runRef = useRef(0);
   const browser = detectBrowser();
 
   const check = useCallback(async () => {
@@ -210,6 +231,16 @@ export function PushSettings({
   async function enable() {
     setBusy(true);
     setStatus('');
+    // 어떤 브라우저 호출이 끝나지 않아도 버튼이 '설정 중'에 묶이지 않도록 전체 시간을 제한합니다.
+    const run = ++runRef.current;
+    const watchdog = setTimeout(() => {
+      if (runRef.current !== run) return;
+      runRef.current++;
+      setBusy(false);
+      setStatus(
+        '휴대폰이 응답하지 않아 설정을 멈췄어요. 앱을 완전히 닫았다가 다시 연 뒤 시도해 주세요. (시간 초과)',
+      );
+    }, 90_000);
     try {
       // iPhone은 버튼을 누른 직후에만 권한 요청 창을 띄울 수 있어 가장 먼저 요청합니다.
       // 설치한 Android 앱(독립 화면)에서는 Chrome이 권한 창을 주소창 아이콘으로만 띄워
@@ -272,13 +303,21 @@ export function PushSettings({
         }),
         15_000,
         '알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요. (3단계)',
-      );
+      ).catch((cause: unknown) => {
+        if (cause instanceof Error && cause.message.endsWith('(3단계)')) throw cause;
+        throw new Error(
+          `알림 설정을 저장하지 못했어요. 잠시 후 다시 시도해 주세요. (3단계 · ${errorMessage(cause)})`,
+        );
+      });
+      if (runRef.current !== run) return;
       setSubscribed(true);
       setStatus('새 공고 알림을 켰어요. 매일 새 공고가 반영되면 알려드릴게요.');
     } catch (cause) {
-      setStatus(errorMessage(cause) || '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (runRef.current === run)
+        setStatus(errorMessage(cause) || '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
     } finally {
-      setBusy(false);
+      clearTimeout(watchdog);
+      if (runRef.current === run) setBusy(false);
     }
   }
 
@@ -289,8 +328,16 @@ export function PushSettings({
       const subscription = await currentSubscription();
       if (subscription) {
         const { endpoint } = subscription;
-        await subscription.unsubscribe();
-        await requestFn(SUBSCRIPTION_PATH, { method: 'DELETE', body: { endpoint } });
+        await withTimeout(
+          subscription.unsubscribe(),
+          8_000,
+          '알림을 끄지 못했어요. 잠시 후 다시 시도해 주세요.',
+        );
+        await withTimeout(
+          requestFn(SUBSCRIPTION_PATH, { method: 'DELETE', body: { endpoint } }),
+          10_000,
+          '알림 설정을 지우지 못했어요. 잠시 후 다시 시도해 주세요.',
+        );
       }
       setSubscribed(false);
       setStatus('새 공고 알림을 껐어요.');
@@ -324,7 +371,7 @@ export function PushSettings({
           화면에 추가한 앱으로 열어 주세요.
         </div>
       )}
-      {support === 'supported' && (problem || permission === 'denied') && (
+      {support === 'supported' && !busy && (problem || permission === 'denied') && (
         <PermissionGuide
           browser={browser}
           installed={installed}
@@ -357,6 +404,7 @@ export function PushSettings({
         알림 구독 정보(브라우저가 만든 알림 주소)만 저장하며 이름·연락처는 저장하지 않습니다. 알림을
         끄면 바로 삭제됩니다.
       </p>
+      <p className="helper push-version">앱 버전 {BUILD_ID}</p>
     </div>
   );
 }

@@ -134,4 +134,8 @@ test('알림 안내용 브라우저 구분은 삼성 인터넷을 Chrome보다 �
   assert.equal(detectBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/131.0.0.0 Mobile'), 'chrome');
   assert.equal(detectBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Whale/3.0'), 'other');
   assert.equal(detectBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), 'ios');
+  const ipad =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15';
+  assert.equal(detectBrowser(ipad, 'MacIntel', 5), 'ios');
+  assert.equal(detectBrowser(ipad, 'MacIntel', 0), 'other');
 });
