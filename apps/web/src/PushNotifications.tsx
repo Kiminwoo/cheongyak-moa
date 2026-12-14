@@ -22,6 +22,87 @@ export function pushSupport(installed: boolean): PushSupport {
   return ios && !installed ? 'needs-install' : 'unsupported';
 }
 
+export type BrowserKind = 'samsung' | 'chrome' | 'ios' | 'other';
+
+export function detectBrowser(userAgent = navigator.userAgent): BrowserKind {
+  if (/SamsungBrowser\//.test(userAgent)) return 'samsung';
+  if (/iPhone|iPad|iPod/.test(userAgent)) return 'ios';
+  if (/Chrome\//.test(userAgent) && !/Edg\/|OPR\/|Whale\//.test(userAgent)) return 'chrome';
+  return 'other';
+}
+
+const browserLabels: Record<BrowserKind, string> = {
+  samsung: '삼성 인터넷',
+  chrome: 'Chrome',
+  ios: 'iPhone·iPad',
+  other: '이 브라우저',
+};
+const permissionLabels: Record<NotificationPermission, string> = {
+  granted: '허용됨',
+  denied: '차단됨',
+  default: '아직 정하지 않음',
+};
+
+export type PermissionProblem = 'denied' | 'silent' | 'timeout';
+
+// 웹에서는 휴대폰 설정 화면을 읽을 수 없어, 확인할 수 있는 상태(브라우저·권한)만 보여주고
+// 나머지는 확인할 곳을 안내합니다.
+export function PermissionGuide({
+  browser,
+  installed,
+  permission,
+  problem,
+}: {
+  browser: BrowserKind;
+  installed: boolean;
+  permission: NotificationPermission | null;
+  problem: PermissionProblem;
+}) {
+  const reason =
+    problem === 'denied'
+      ? '이 사이트의 알림이 차단되어 있어 허용 창을 다시 띄울 수 없어요.'
+      : problem === 'silent'
+        ? '브라우저가 허용 창을 띄우지 않고 요청을 바로 막았어요. 알림 요청을 여러 번 닫았거나, 알림 요청을 조용히 처리하는 설정이 켜져 있을 때 이렇게 돼요.'
+        : '허용 창이 화면에 나타나지 않았어요. 설치한 앱에서는 허용 창이 보이지 않을 수 있어요.';
+  const steps =
+    browser === 'samsung'
+      ? [
+          '삼성 인터넷 메뉴(≡) → 설정 → 사이트 및 다운로드 → 알림에서 ‘알림 허용 요청’을 켜 주세요.',
+          '같은 화면의 사이트 목록에 청약모아가 차단으로 있으면 허용으로 바꿔 주세요.',
+        ]
+      : browser === 'chrome'
+        ? [
+            installed
+              ? '설치한 앱 대신 Chrome 브라우저에서 청약모아를 열어 주세요. 브라우저에서 켠 알림은 설치한 앱에도 적용돼요.'
+              : '주소창 왼쪽 아이콘 → 권한 → 알림 → 허용을 선택해 주세요.',
+            'Chrome 메뉴(⋮) → 설정 → 사이트 설정 → 알림에서 ‘조용한 메시지 사용’을 끄고, 청약모아가 차단 목록에 있으면 허용으로 바꿔 주세요.',
+          ]
+        : browser === 'ios'
+          ? ['설정 앱 → 알림 → 청약모아에서 ‘알림 허용’을 켜 주세요.']
+          : ['브라우저의 사이트 설정에서 청약모아 알림을 허용해 주세요.'];
+  const system =
+    browser === 'ios'
+      ? null
+      : `휴대폰 설정 → 애플리케이션 → ${browser === 'samsung' ? '삼성 인터넷' : browser === 'chrome' ? 'Chrome' : '사용 중인 브라우저'}${installed ? '(또는 청약모아 앱)' : ''} → 알림이 켜져 있는지도 확인해 주세요. 이 항목은 사이트에서 확인할 수 없어요.`;
+  return (
+    <div className="detail-alert permission-guide" role="status">
+      <p>{reason}</p>
+      <p className="helper">
+        확인한 상태 · 브라우저: {browserLabels[browser]} · 알림 권한:{' '}
+        {permission ? permissionLabels[permission] : '확인 불가'}
+        {installed ? ' · 설치한 앱으로 열림' : ''}
+      </p>
+      <ol>
+        {steps.map((step) => (
+          <li key={step}>{step}</li>
+        ))}
+        {system && <li>{system}</li>}
+        <li>허용한 뒤 이 화면으로 돌아와 ‘새 공고 알림 받기’를 다시 눌러 주세요.</li>
+      </ol>
+    </div>
+  );
+}
+
 export function applicationServerKey(key: string) {
   const base64 = (key + '='.repeat((4 - (key.length % 4)) % 4))
     .replaceAll('-', '+')
@@ -108,7 +189,9 @@ export function PushSettings({
       support === 'supported' ? window.Notification.permission : null,
     ),
     [busy, setBusy] = useState(false),
-    [status, setStatus] = useState('');
+    [status, setStatus] = useState(''),
+    [problem, setProblem] = useState<PermissionProblem | null>(null);
+  const browser = detectBrowser();
 
   const check = useCallback(async () => {
     if (support !== 'supported') return;
@@ -132,17 +215,28 @@ export function PushSettings({
       // 설치한 Android 앱(독립 화면)에서는 Chrome이 권한 창을 주소창 아이콘으로만 띄워
       // 화면에 보이지 않을 수 있어, 응답이 없으면 설정에서 허용하도록 안내합니다.
       setStatus('알림 허용 창을 띄웠어요. 휴대폰 화면에서 ‘허용’을 눌러 주세요.');
-      const result =
-        window.Notification.permission === 'granted'
-          ? 'granted'
-          : await withTimeout(
-              window.Notification.requestPermission(),
-              30_000,
-              '알림 허용 창이 나타나지 않았어요. Chrome 브라우저에서 사이트를 열어 알림을 켜면 설치한 앱에도 함께 적용돼요. 또는 휴대폰 설정 → 애플리케이션 → 청약모아 → 알림을 허용한 뒤 다시 눌러 주세요. (권한)',
-            );
+      setProblem(null);
+      const askedAt = Date.now();
+      const before = window.Notification.permission;
+      let result: NotificationPermission;
+      try {
+        result =
+          window.Notification.permission === 'granted'
+            ? 'granted'
+            : await withTimeout(window.Notification.requestPermission(), 30_000, 'timeout');
+      } catch {
+        setProblem('timeout');
+        setStatus('');
+        return;
+      }
       setPermission(result);
       if (result !== 'granted') {
-        setStatus('알림이 허용되지 않았어요. 휴대폰 설정에서 청약모아 알림을 켜 주세요.');
+        // 사람이 창을 보고 고르기엔 너무 빨리 끝났으면 브라우저가 창 없이 막은 것으로 봅니다.
+        const fast = Date.now() - askedAt < 1500;
+        if (result === 'denied') setProblem(fast && before !== 'denied' ? 'silent' : 'denied');
+        else if (fast) setProblem('silent');
+        else setStatus('알림을 허용하지 않았어요. 다시 눌러 ‘허용’을 선택해 주세요.');
+        if (result === 'denied' || fast) setStatus('');
         return;
       }
       setStatus('앱 알림 기능을 준비하고 있어요…');
@@ -230,13 +324,15 @@ export function PushSettings({
           화면에 추가한 앱으로 열어 주세요.
         </div>
       )}
-      {support === 'supported' && permission === 'denied' && (
-        <div className="detail-alert">
-          알림이 차단되어 있어요. 휴대폰 설정 또는 브라우저 사이트 설정에서 청약모아 알림을 허용한
-          뒤 다시 시도해 주세요.
-        </div>
+      {support === 'supported' && (problem || permission === 'denied') && (
+        <PermissionGuide
+          browser={browser}
+          installed={installed}
+          permission={permission}
+          problem={problem ?? 'denied'}
+        />
       )}
-      {support === 'supported' && permission !== 'denied' && (
+      {support === 'supported' && (
         <div className="push-actions">
           <span className="push-state" role="status">
             {subscribed === null ? '확인 중…' : subscribed ? '알림 켜짐' : '알림 꺼짐'}

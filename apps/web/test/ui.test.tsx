@@ -788,3 +788,61 @@ test('휴대폰이 알림 주소를 주지 않으면 설정 중에 멈추지 않
     false,
   );
 });
+
+function pushBrowser(w, { userAgent, permission = 'default', request = async () => 'granted' }) {
+  const registration = {
+    active: { state: 'activated' },
+    pushManager: { getSubscription: async () => null, subscribe: async () => null },
+  };
+  Object.defineProperty(w.navigator, 'userAgent', { value: userAgent, configurable: true });
+  Object.defineProperty(w, 'isSecureContext', { value: true, configurable: true });
+  Object.defineProperty(w, 'PushManager', { value: function () {}, configurable: true });
+  Object.defineProperty(w, 'Notification', {
+    value: { permission, requestPermission: request },
+    configurable: true,
+  });
+  Object.defineProperty(w.navigator, 'serviceWorker', {
+    value: { getRegistration: async () => registration },
+    configurable: true,
+  });
+}
+const galaxyUA =
+  'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile Safari/537.36';
+const chromeUA =
+  'Mozilla/5.0 (Linux; Android 14; SM-S921N) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36';
+
+test('삼성 인터넷이 허용 창 없이 요청을 막으면 브라우저 상태와 삼성 인터넷 설정 방법을 보여준다', async (t) => {
+  const { container, calls } = await setup(t, {
+    readOnly: true,
+    pushKey: 'BPublicKey',
+    beforeRender: (w) => pushBrowser(w, { userAgent: galaxyUA, request: async () => 'denied' }),
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  const enable = [...container.querySelectorAll('.push-settings button')].find(
+    (b) => b.textContent === '새 공고 알림 받기',
+  );
+  await act(async () => enable.click());
+  const guide = container.querySelector('.permission-guide');
+  assert.ok(guide.textContent.includes('허용 창을 띄우지 않고'));
+  assert.ok(guide.textContent.includes('브라우저: 삼성 인터넷'));
+  assert.ok(guide.textContent.includes('알림 권한: 차단됨'));
+  assert.ok(guide.textContent.includes('사이트 및 다운로드'));
+  assert.ok(guide.textContent.includes('애플리케이션 → 삼성 인터넷'));
+  assert.equal(
+    calls.some((call) => call.path === '/api/push/subscription'),
+    false,
+  );
+});
+
+test('이미 차단된 Chrome에서는 버튼을 누르기 전에 Chrome 설정 방법을 보여준다', async (t) => {
+  const { container } = await setup(t, {
+    readOnly: true,
+    pushKey: 'BPublicKey',
+    beforeRender: (w) => pushBrowser(w, { userAgent: chromeUA, permission: 'denied' }),
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  const guide = container.querySelector('.permission-guide');
+  assert.ok(guide.textContent.includes('알림이 차단되어'));
+  assert.ok(guide.textContent.includes('브라우저: Chrome'));
+  assert.ok(guide.textContent.includes('조용한 메시지 사용'));
+});

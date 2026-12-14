@@ -124,3 +124,14 @@ test('카드 상태 칩은 마감 임박·접수 중·예정·미확인을 구�
     tone: 'unknown',
   });
 });
+
+import { detectBrowser } from '../src/PushNotifications.js';
+test('알림 안내용 브라우저 구분은 삼성 인터넷을 Chrome보다 먼저 판별한다', () => {
+  assert.equal(
+    detectBrowser('Mozilla/5.0 (Linux; Android 14) SamsungBrowser/26.0 Chrome/122.0.0.0 Mobile'),
+    'samsung',
+  );
+  assert.equal(detectBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/131.0.0.0 Mobile'), 'chrome');
+  assert.equal(detectBrowser('Mozilla/5.0 (Linux; Android 14) Chrome/131.0 Whale/3.0'), 'other');
+  assert.equal(detectBrowser('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)'), 'ios');
+});
