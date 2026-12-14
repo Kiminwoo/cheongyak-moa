@@ -12,6 +12,7 @@ import NoticeResults from './NoticeResults.js';
 import SupplyPrices from './SupplyPrices.js';
 import RegionStats from './RegionStats.js';
 import MarketTrades from './MarketTrades.js';
+import RegulatedArea from './RegulatedArea.js';
 import { ShareActions } from './Share.js';
 
 interface NoticeActions {
@@ -98,8 +99,15 @@ export function NoticeDetail({
       </div>
       <NoticeDataQuality notice={n} />
       <SupplyPrices notice={n} />
-      {n.aptResults && <NoticeResults results={n.aptResults} />}
+      {n.aptResults && (
+        <NoticeResults
+          results={n.aptResults}
+          apt={n.operation === undefined || n.operation === 'getAPTLttotPblancDetail'}
+        />
+      )}
+      <RegulatedArea notice={n} />
       <MarketTrades trades={n.marketTrades} />
+      <MarketTrades trades={n.presaleTrades} kind="presale" />
       <RegionStats stats={regionStats} region={n.region} />
       <PreferenceDetails assessment={m.preference} />
       <section className="detail-section">

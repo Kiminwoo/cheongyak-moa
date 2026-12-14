@@ -80,3 +80,47 @@ test('청약 결과는 마감 APT에 묶여 공개 사본에 포함되고 불일
   assert.match(mismatched.message, /실패 1건\(invalid_response\)/);
   assert.deepEqual(store.get(archived.id)?.aptResults, result.aptResults);
 });
+
+test('무순위·잔여세대 공고는 잔여세대·취소후재공급 경쟁률만 조회해 지난 결과로 공개한다', async (t) => {
+  const store = new Store(':memory:', { seed: false });
+  t.after(() => store.close());
+  const today = '2026-11-21';
+  const row = {
+    HOUSE_MANAGE_NO: '300',
+    PBLANC_NO: '400',
+    HOUSE_NM: '테스트 무순위',
+    RCRIT_PBLANC_DE: '2026-11-01',
+    RCEPT_BGNDE: '2026-11-05',
+    RCEPT_ENDDE: '2026-11-05',
+    PRZWNER_PRESNATN_DE: '2026-11-25',
+  };
+  const notice = normalizeHome(row, 'getRemndrLttotPblancDetail', 'sale', '무순위')!;
+  store.upsert(notice);
+  store.upsert({ ...notice, id: 'open', deadline: '2026-11-30', winnerDate: '2026-12-05' });
+  const paths: string[] = [];
+  const fetchFn: FetchJSON = async (input) => {
+    const url = new URL(input);
+    paths.push(url.pathname.split('/').at(-1)!);
+    const cancelled = url.pathname.endsWith('getCancResplLttotPblancCmpet');
+    return Response.json({
+      matchCount: cancelled ? 0 : 1,
+      currentCount: cancelled ? 0 : 1,
+      data: cancelled
+        ? []
+        : [{ ...row, HOUSE_TY: '084.9A', SUPLY_HSHLDCO: 2, REQ_CNT: 3000, CMPET_RATE: '1500.00' }],
+    });
+  };
+  const result = await collectAptResults(store, {
+    today,
+    env: { APPLYHOME_RESULTS_SERVICE_KEY: 'fake-key' },
+    fetchFn,
+  });
+  assert.equal(result.updated, 1);
+  assert.deepEqual(paths, ['getRemndrLttotPblancCmpet', 'getCancResplLttotPblancCmpet']);
+  const saved = store.get(notice.id)?.aptResults;
+  assert.equal(saved?.competition[0].rate, '1500.00');
+  assert.equal(saved?.competition[0].region, '전체');
+  assert.deepEqual(saved?.scores, []);
+  const snapshot = { ...previewData(store.db, today), snapshotAt: today + 'T00:00:00Z' };
+  assert.equal(decodeSnapshot(encodeSnapshot(snapshot)).pastResults?.[0].id, notice.id);
+});

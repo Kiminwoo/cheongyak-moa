@@ -50,6 +50,7 @@ function publicNotice(n: Notice): Notice {
     withdrawnFromProvider,
     aptResults,
     marketTrades,
+    presaleTrades,
   } = n;
   let sourceUrl: string | null = null;
   try {
@@ -104,6 +105,7 @@ function publicNotice(n: Notice): Notice {
     withdrawnFromProvider,
     aptResults,
     marketTrades,
+    presaleTrades,
     sourceUrl,
   };
 }

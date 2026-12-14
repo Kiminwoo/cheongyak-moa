@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { isRecord, PAST_RESULTS_LIMIT } from '@cheongyak-moa/contracts';
+import { isRecord, PAST_RESULTS_LIMIT, RESULT_OPERATIONS } from '@cheongyak-moa/contracts';
 import type { BootstrapData } from '@cheongyak-moa/contracts';
 import { assertNoSecrets } from './data-quality.js';
 
@@ -62,7 +62,8 @@ export function assertPublicSnapshot(value: unknown): asserts value is Bootstrap
       (n) =>
         !isRecord(n) ||
         n.sourceId !== 'applyhome' ||
-        n.operation !== 'getAPTLttotPblancDetail' ||
+        typeof n.operation !== 'string' ||
+        !Object.hasOwn(RESULT_OPERATIONS, n.operation) ||
         n.withdrawnFromProvider ||
         !isRecord(n.match) ||
         n.match.stage !== 'closed' ||
@@ -126,6 +127,7 @@ export function assertPublicSnapshot(value: unknown): asserts value is Bootstrap
       'match',
       'aptResults',
       'marketTrades',
+      'presaleTrades',
     ]);
     if (Object.keys(notice).some((key) => !fields.has(key)))
       throw new Error('알 수 없는 공고 사본 항목');

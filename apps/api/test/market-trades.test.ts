@@ -7,8 +7,10 @@ import type { Notice } from '@cheongyak-moa/contracts';
 import { Store } from '../src/core/store.js';
 import { SIGUNGU } from '../src/core/sigungu.js';
 import {
+  PRESALE_TRADE_URL,
   TRADE_URL,
   collectMarketTrades,
+  collectPresaleTrades,
   normalizeTrade,
   parseTradeXml,
   sigunguFor,
@@ -196,6 +198,40 @@ test('공고 시군구를 한 번씩만 조회해 요약을 붙이고 인증 오
     assert.equal(failed.updated, 0);
     assert.ok(failed.message.includes('활용 승인'));
     assert.equal(store.get('applyhome:1')?.marketTrades?.all.count, 1);
+  } finally {
+    store.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('분양권·입주권 실거래는 별도 API로 조회해 presaleTrades에 붙이고 매매 요약은 건드리지 않는다', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'presale-trades-'));
+  const store = new Store(':memory:', { seed: false });
+  try {
+    store.upsert(saleNotice('applyhome:1', '경기도 수원시 장안구 정자동'));
+    const fetchFn: FetchText = async (url) => {
+      assert.ok(url.href.startsWith(PRESALE_TRADE_URL));
+      const month = url.searchParams.get('DEAL_YMD')!;
+      return {
+        ok: true,
+        status: 200,
+        text: async () =>
+          xml(month === '202611' ? [trade({ dealAmount: '95,500', ownershipGbn: '분' })] : []),
+      };
+    };
+    const options = { env: { MOLIT_SERVICE_KEY: 'fake-key' }, rawDir: root, today: '2026-12-02' };
+    const result = await collectPresaleTrades(store, { ...options, fetchFn });
+    assert.equal(result.updated, 1);
+    assert.ok(result.message.startsWith('시군구 분양권·입주권 실거래'));
+    const notice = store.get('applyhome:1');
+    assert.equal(notice?.presaleTrades?.all.medianPriceWon, 955_000_000);
+    assert.equal(notice?.marketTrades, undefined);
+    const denied = await collectPresaleTrades(store, {
+      ...options,
+      fetchFn: async () => ({ ok: false, status: 403, text: async () => '' }),
+    });
+    assert.ok(denied.message.includes('15126471'));
+    assert.equal(store.get('applyhome:1')?.presaleTrades?.all.count, 1);
   } finally {
     store.close();
     rmSync(root, { recursive: true, force: true });

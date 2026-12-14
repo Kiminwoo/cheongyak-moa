@@ -8,6 +8,27 @@ import { SIGUNGU } from './sigungu.js';
 
 export const TRADE_URL =
   'https://apis.data.go.kr/1613000/RTMSDataSvcAptTrade/getRTMSDataSvcAptTrade';
+/** 국토교통부 아파트 분양권전매 실거래가 자료(15126471). 분양권·입주권 거래를 함께 돌려줍니다. */
+export const PRESALE_TRADE_URL =
+  'https://apis.data.go.kr/1613000/RTMSDataSvcSilvTrade/getRTMSDataSvcSilvTrade';
+
+const KINDS = {
+  sale: {
+    url: TRADE_URL,
+    raw: 'apt-trades',
+    field: 'marketTrades',
+    label: '시군구 실거래 참고값',
+    approval: '아파트 매매 실거래가 API(15126468)',
+  },
+  presale: {
+    url: PRESALE_TRADE_URL,
+    raw: 'presale-trades',
+    field: 'presaleTrades',
+    label: '시군구 분양권·입주권 실거래',
+    approval: '아파트 분양권전매 실거래가 API(15126471)',
+  },
+} as const;
+type TradeKind = keyof typeof KINDS;
 const MONTHS = 6;
 const PER_PAGE = 1000;
 const MAX_PAGES = 10;
@@ -232,19 +253,30 @@ export interface MarketTradeResult {
   total: number;
   message: string;
 }
+type TradeOptions = { env?: Environment; fetchFn?: FetchText; rawDir?: string; today?: string };
+
 /**
  * 접수 중·예정 분양 공고의 시군구 최근 아파트 매매 실거래를 요약합니다.
  * 실패하면 기존 값을 유지하며, 공개 사본 발행 여부에는 영향을 주지 않습니다.
  */
-export async function collectMarketTrades(
+export function collectMarketTrades(store: Store, options: TradeOptions = {}) {
+  return collectTrades(store, 'sale', options);
+}
+
+/**
+ * 접수 중·예정 분양 공고의 시군구 최근 분양권·입주권 전매 실거래를 요약합니다.
+ * 같은 공공데이터포털 키를 쓰지만 별도 활용신청이 필요하며, 승인 전이면 인증 실패로 기록하고 넘어갑니다.
+ */
+export function collectPresaleTrades(store: Store, options: TradeOptions = {}) {
+  return collectTrades(store, 'presale', options);
+}
+
+async function collectTrades(
   store: Store,
-  {
-    env = process.env,
-    fetchFn = fetch,
-    rawDir = 'data/raw',
-    today = koreaToday(),
-  }: { env?: Environment; fetchFn?: FetchText; rawDir?: string; today?: string } = {},
+  kind: TradeKind,
+  { env = process.env, fetchFn = fetch, rawDir = 'data/raw', today = koreaToday() }: TradeOptions,
 ): Promise<MarketTradeResult> {
+  const config = KINDS[kind];
   const key = tradeKey(env);
   if (!key) throw new Error('실거래가 API 인증키가 설정되지 않았습니다.');
   const months = tradeMonths(today);
@@ -262,7 +294,7 @@ export async function collectMarketTrades(
       const list: Trade[] = [];
       for (const month of months) {
         for (let page = 1; page <= MAX_PAGES; page++) {
-          const url = new URL(TRADE_URL);
+          const url = new URL(config.url);
           url.searchParams.set('serviceKey', key);
           url.searchParams.set('LAWD_CD', code);
           url.searchParams.set('DEAL_YMD', month.replace('-', ''));
@@ -270,7 +302,7 @@ export async function collectMarketTrades(
           url.searchParams.set('numOfRows', String(PER_PAGE));
           const xml = await getText(url, fetchFn);
           const parsed = parseTradeXml(xml);
-          saveRaw(rawDir, 'apt-trades', run, `${code}-${month}-${page}`, { xml });
+          saveRaw(rawDir, config.raw, run, `${code}-${month}-${page}`, { xml });
           for (const item of parsed.items) {
             const trade = normalizeTrade(item, code, month);
             if (trade) list.push(trade);
@@ -282,6 +314,7 @@ export async function collectMarketTrades(
       trades.set(code, list);
     }
   } catch (error) {
+    // 승인 전 인증 실패는 첫 요청에서 멈춥니다.
     failureCode = isRecord(error)
       ? String(error.publicCode ?? 'invalid_response')
       : 'invalid_response';
@@ -300,18 +333,18 @@ export async function collectMarketTrades(
     const current = store.get(notice.id);
     if (!current || !summary) continue;
     const { updatedAt, lastSeenAt, favorite, version, ...body } = current;
-    const next: Notice = { ...body, marketTrades: summary };
+    const next: Notice = { ...body, [config.field]: summary };
     store.upsert({ ...next, quality: inspectNotice(next) });
     updated++;
   }
   const unmatched = targets.length - matched.length;
   const reason =
     failureCode === 'authentication'
-      ? ' 아파트 매매 실거래가 API 활용 승인 상태 확인 필요.'
+      ? ` ${config.approval} 활용 승인 상태 확인 필요.`
       : failureCode
         ? ' 일부 지역 조회 실패.'
         : '';
-  const message = `시군구 실거래 참고값 ${updated}건 반영 · 주소로 시군구 미확인 ${unmatched}건 · 미조회 ${failed}건 · 대상 ${targets.length}건.${reason} 미조회 공고의 기존 값은 유지됩니다.`;
+  const message = `${config.label} ${updated}건 반영 · 주소로 시군구 미확인 ${unmatched}건 · 미조회 ${failed}건 · 대상 ${targets.length}건.${reason} 미조회 공고의 기존 값은 유지됩니다.`;
   store.finishRun(run, failureCode ? 'failed' : 'success', updated, message);
   return { updated, unmatched, failed, total: targets.length, message };
 }

@@ -10,7 +10,7 @@ import { myhomeKey } from './config.js';
 import { collectPrices } from './prices.js';
 import { collectLhDetails } from './lh-details.js';
 import { collectRegionStats } from './region-stats.js';
-import { collectMarketTrades } from './market-trades.js';
+import { collectMarketTrades, collectPresaleTrades } from './market-trades.js';
 import { refreshPolicy } from './refresh-policy.js';
 import { exportPublicSnapshot } from './snapshot-export.js';
 export function missingRefreshKeys(env: Environment) {
@@ -110,6 +110,16 @@ export async function refreshData(
       console.log('시군구 실거래 참고값 단계가 중단되었습니다. 기존 값을 유지합니다.');
     }
   }
+  // 분양권·입주권 실거래는 별도 활용신청(15126471)이 필요한 참고 지표라 실패해도 발행은 계속합니다.
+  let presaleTrades: Awaited<ReturnType<typeof collectPresaleTrades>> | null = null;
+  if ((env.MOLIT_SERVICE_KEY || env.APPLYHOME_SERVICE_KEY)?.trim()) {
+    try {
+      presaleTrades = await collectPresaleTrades(store, { rawDir, env });
+      console.log(presaleTrades.message);
+    } catch {
+      console.log('분양권 실거래 단계가 중단되었습니다. 기존 값을 유지합니다.');
+    }
+  }
   let lhDetails: Awaited<ReturnType<typeof collectLhDetails>> | null = null;
   if (env.LH_SERVICE_KEY?.trim()) {
     try {
@@ -154,6 +164,7 @@ export async function refreshData(
         lhDetails,
         regionStats,
         marketTrades,
+        presaleTrades,
         prices: prices
           ? {
               updated: prices.updated,
