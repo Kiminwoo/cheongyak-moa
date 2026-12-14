@@ -34,7 +34,21 @@ export interface QualityIssue {
   message: string;
   severity: 'warning' | 'error';
 }
-export const PAST_RESULTS_LIMIT = 20;
+export const PAST_RESULTS_LIMIT = 40;
+/**
+ * 청약홈 공고 목록(상세 API)별 접수 결과 API(15098905)입니다. 무순위·잔여세대 목록에는
+ * 취소후재공급 공고도 섞여 있어 두 경쟁률을 함께 조회합니다. 당첨 가점·특별공급은 APT만 제공합니다.
+ */
+export const RESULT_OPERATIONS: Record<string, { competition: string[]; scores: boolean }> = {
+  getAPTLttotPblancDetail: { competition: ['getAPTLttotPblancCmpet'], scores: true },
+  getUrbtyOfctlLttotPblancDetail: { competition: ['getUrbtyOfctlLttotPblancCmpet'], scores: false },
+  getPblPvtRentLttotPblancDetail: { competition: ['getPblPvtRentLttotPblancCmpet'], scores: false },
+  getRemndrLttotPblancDetail: {
+    competition: ['getRemndrLttotPblancCmpet', 'getCancResplLttotPblancCmpet'],
+    scores: false,
+  },
+  getOPTLttotPblancDetail: { competition: ['getOPTLttotPblancCmpet'], scores: false },
+};
 export interface AptResults {
   checkedAt: string;
   competition: {
@@ -89,6 +103,8 @@ export interface Notice {
   lhCodes?: LhNoticeCodes;
   /** 공고 시군구의 최근 아파트 매매 실거래 참고 지표입니다. */
   marketTrades?: MarketTrades;
+  /** 같은 시군구의 아파트 분양권·입주권 전매 실거래 요약입니다. */
+  presaleTrades?: MarketTrades;
   id: string;
   sourceId: string;
   externalId: string;
@@ -416,3 +432,4 @@ export function modelSaleAmounts(notice: Notice): number[] {
     )
     .filter((amount): amount is number => amount != null && amount > 0);
 }
+export * from './regulation.js';

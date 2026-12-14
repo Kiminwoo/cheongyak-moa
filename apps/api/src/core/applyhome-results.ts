@@ -1,4 +1,4 @@
-import { isRecord, PAST_RESULTS_LIMIT } from '@cheongyak-moa/contracts';
+import { isRecord, PAST_RESULTS_LIMIT, RESULT_OPERATIONS } from '@cheongyak-moa/contracts';
 import type {
   AptResults,
   Environment,
@@ -13,10 +13,13 @@ import type { Store } from './store.js';
 
 const base = 'https://api.odcloud.kr/api/ApplyhomeInfoCmpetRtSvc/v1/';
 const operations = {
-  competition: 'getAPTLttotPblancCmpet',
   scores: 'getAptLttotPblancScore',
   special: 'getAPTSpsplyReqstStus',
 } as const;
+/** 한 회차의 결과를 다시 확인하는 기간(일)입니다. 경쟁률 뒤에 발표되는 당첨 가점을 채웁니다. */
+const RECHECK_DAYS = 30;
+/** 한 번 실행에서 조회하는 마감 공고 수 상한입니다. */
+const RUN_LIMIT = PAST_RESULTS_LIMIT * 2;
 
 const specialTypes = [
   ['다자녀', 'MNYCH', 'MNYCH_HSHLDCO'],
@@ -61,22 +64,33 @@ function hasPublishedValues(result: AptResults) {
   );
 }
 
+/**
+ * APT 외 경쟁률(오피스텔·도시형·민간임대, 공공지원 민간임대, 무순위·잔여세대, 취소후재공급, 임의공급)은
+ * APT와 같은 항목 이름을 기대하되, 주택형·거주구분이 비어 있어도 경쟁률 행으로 받습니다.
+ */
+function competitionRow(row: Record<string, unknown>, apt: boolean) {
+  return {
+    model: apt ? required(row.MODEL_NO) : (field(row.MODEL_NO) ?? '-'),
+    housingType: apt ? required(row.HOUSE_TY) : (field(row.HOUSE_TY) ?? field(row.TP) ?? '전체'),
+    rank: field(row.SUBSCRPT_RANK_CODE),
+    region: apt ? region(row) : (field(row.RESIDE_SENM) ?? field(row.RESIDE_SECD) ?? '전체'),
+    units: field(row.SUPLY_HSHLDCO),
+    applications: field(row.REQ_CNT),
+    rate: field(row.CMPET_RATE),
+  };
+}
+
 function normalize(
   competition: Record<string, unknown>[],
   scores: Record<string, unknown>[],
   special: Record<string, unknown>[],
+  apt = true,
 ): AptResults {
   return {
     checkedAt: new Date().toISOString(),
-    competition: competition.map((row) => ({
-      model: required(row.MODEL_NO),
-      housingType: required(row.HOUSE_TY),
-      rank: field(row.SUBSCRPT_RANK_CODE),
-      region: region(row),
-      units: field(row.SUPLY_HSHLDCO),
-      applications: field(row.REQ_CNT),
-      rate: field(row.CMPET_RATE),
-    })),
+    competition: competition
+      .map((row) => competitionRow(row, apt))
+      .filter((row) => apt || row.applications != null || row.rate != null),
     scores: scores.map((row) => ({
       model: required(row.MODEL_NO),
       housingType: required(row.HOUSE_TY),
@@ -135,6 +149,7 @@ async function fetchRows(
   announcement: string,
   key: string,
   fetchFn: FetchJSON,
+  apt = true,
 ) {
   const rows: Record<string, unknown>[] = [];
   const seen = new Set<string>();
@@ -167,12 +182,14 @@ async function fetchRows(
         required(row.PBLANC_NO) !== announcement
       )
         throw new Error('청약 결과 공고번호 불일치');
-      const identity = JSON.stringify([
-        field(row.MODEL_NO),
-        required(row.HOUSE_TY),
-        field(row.RESIDE_SECD),
-        field(row.SUBSCRPT_RANK_CODE),
-      ]);
+      const identity = apt
+        ? JSON.stringify([
+            field(row.MODEL_NO),
+            required(row.HOUSE_TY),
+            field(row.RESIDE_SECD),
+            field(row.SUBSCRPT_RANK_CODE),
+          ])
+        : JSON.stringify(Object.entries(row).sort(([a], [b]) => a.localeCompare(b)));
       if (seen.has(identity)) throw new Error('청약 결과 중복');
       seen.add(identity);
       rows.push(row);
@@ -186,20 +203,32 @@ async function fetchRows(
   throw new Error('청약 결과 페이지 한도');
 }
 
+/** 접수가 끝난 청약홈 공고입니다. 경쟁률은 접수 마감 다음 날부터, 당첨 가점은 발표일 이후 제공됩니다. */
 export function wasPublishedApt(notice: Notice, today: string) {
   return (
     notice.sourceId === 'applyhome' &&
-    notice.operation === 'getAPTLttotPblancDetail' &&
+    !!notice.operation &&
+    Object.hasOwn(RESULT_OPERATIONS, notice.operation) &&
     !notice.isDemo &&
     !notice.withdrawnFromProvider &&
     stage(notice, today) === 'closed' &&
-    !!notice.winnerDate &&
-    notice.winnerDate <= today
+    !!notice.deadline &&
+    notice.deadline < today
   );
 }
 
+function resultDate(notice: Notice) {
+  return notice.winnerDate ?? notice.deadline ?? '';
+}
+
 function newestWinnerDate(a: Notice, b: Notice) {
-  return (b.winnerDate ?? '').localeCompare(a.winnerDate ?? '') || a.id.localeCompare(b.id);
+  return resultDate(b).localeCompare(resultDate(a)) || a.id.localeCompare(b.id);
+}
+
+function daysBefore(today: string, days: number) {
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - days);
+  return date.toISOString().slice(0, 10);
 }
 
 export function pastAptResults(notices: MatchedNotice[], today: string) {
@@ -228,11 +257,13 @@ export async function collectAptResults(
   } catch {
     /* 일반 인증키 그대로 사용 */
   }
+  // 결과가 없거나 최근 발표된 회차만 다시 조회합니다(당첨 가점은 경쟁률보다 늦게 공개).
+  const recheckFrom = daysBefore(today, RECHECK_DAYS);
   const candidates = store
     .all()
-    .filter((n) => wasPublishedApt(n, today))
+    .filter((n) => wasPublishedApt(n, today) && (!n.aptResults || resultDate(n) >= recheckFrom))
     .sort(newestWinnerDate)
-    .slice(0, PAST_RESULTS_LIMIT);
+    .slice(0, RUN_LIMIT);
   const run = store.beginRun('applyhome');
   let updated = 0,
     empty = 0,
@@ -243,16 +274,18 @@ export async function collectAptResults(
       const [house, announcement, extra] = notice.externalId.split(':');
       if (extra != null || !/^\d+$/.test(house) || !/^\d+$/.test(announcement ?? ''))
         throw new Error('청약 결과 요청 공고번호 오류');
-      const competition = await fetchRows(
-        operations.competition,
-        house,
-        announcement,
-        key,
-        fetchFn,
-      );
-      const scores = await fetchRows(operations.scores, house, announcement, key, fetchFn);
-      const special = await fetchRows(operations.special, house, announcement, key, fetchFn);
-      const result = normalize(competition, scores, special);
+      const plan = RESULT_OPERATIONS[notice.operation!];
+      const apt = plan.scores;
+      const competition: Record<string, unknown>[] = [];
+      for (const operation of plan.competition)
+        competition.push(...(await fetchRows(operation, house, announcement, key, fetchFn, apt)));
+      const scores = apt
+        ? await fetchRows(operations.scores, house, announcement, key, fetchFn)
+        : [];
+      const special = apt
+        ? await fetchRows(operations.special, house, announcement, key, fetchFn)
+        : [];
+      const result = normalize(competition, scores, special, apt);
       if (!hasPublishedValues(result)) {
         empty++;
         continue;
@@ -289,7 +322,7 @@ export async function collectAptResults(
     }
   }
   const unqueried = candidates.length - updated - failed - empty;
-  const message = `청약홈 APT 결과 · 반영 ${updated}건 · 미제공 ${empty}건 · 실패 ${failed}건${reason ? `(${reason})` : ''} · 미조회 ${unqueried}건`;
+  const message = `청약홈 접수·당첨 결과 · 반영 ${updated}건 · 미제공 ${empty}건 · 실패 ${failed}건${reason ? `(${reason})` : ''} · 미조회 ${unqueried}건`;
   store.finishRun(run, failed ? 'failed' : 'success', updated, message, 0, reason);
   return { updated, empty, failed, unqueried, reason, message };
 }

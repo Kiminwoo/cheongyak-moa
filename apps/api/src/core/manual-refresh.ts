@@ -10,7 +10,7 @@ import { collectLocal } from './local-collectors.js';
 import { collectPrices } from './prices.js';
 import { collectLhDetails } from './lh-details.js';
 import { collectRegionStats } from './region-stats.js';
-import { collectMarketTrades } from './market-trades.js';
+import { collectMarketTrades, collectPresaleTrades } from './market-trades.js';
 import type { Store } from './store.js';
 
 export async function publishFromLocalApp(root: string, env: Environment) {
@@ -118,8 +118,14 @@ export async function refreshLocalData(
       const result = await collectMarketTrades(store, request);
       if (result.failed) details.push(result.message);
     });
+  if ((env.MOLIT_SERVICE_KEY || env.APPLYHOME_SERVICE_KEY)?.trim())
+    await run('분양권·입주권 실거래 조회', async () => {
+      // 별도 활용신청이 필요한 참고 지표라 실패해도 전체 갱신을 미완료로 표시하지 않습니다.
+      const result = await collectPresaleTrades(store, request);
+      if (result.failed) details.push(result.message);
+    });
   if (env.APPLYHOME_RESULTS_SERVICE_KEY?.trim())
-    await run('APT 경쟁률·가점·특별공급 결과 조회', async () => {
+    await run('청약홈 경쟁률·가점·특별공급 결과 조회', async () => {
       const result = await collectAptResults(store, request);
       succeeded ||= result.updated > 0;
       incomplete ||= result.failed > 0;
