@@ -2080,3 +2080,13 @@ dialog::backdrop {
   font-weight: 700;
   color: var(--green);
 }
+.permission-guide p {
+  margin: 0 0 8px;
+}
+.permission-guide ol {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+.permission-guide li + li {
+  margin-top: 6px;
+}
