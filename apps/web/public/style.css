@@ -2071,6 +2071,7 @@ dialog::backdrop {
 }
 .push-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -2089,4 +2090,21 @@ dialog::backdrop {
 }
 .permission-guide li + li {
   margin-top: 6px;
+}
+.setup-guide summary {
+  font-weight: 700;
+  cursor: pointer;
+}
+.setup-guide ol {
+  margin: 8px 0;
+  padding-left: 20px;
+}
+.setup-guide li + li {
+  margin-top: 6px;
+}
+.setup-guide .helper {
+  margin: 0;
+}
+.push-actions .push-cancel {
+  flex: none;
 }

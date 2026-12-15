@@ -113,6 +113,46 @@ export function PermissionGuide({
   );
 }
 
+// Android에서는 웹 페이지가 휴대폰 설정 화면을 직접 열 수 없어서(Chrome은 설정 앱 실행을 막습니다)
+// 알림 받기를 누르기 전에 미리 허용해 둘 곳을 순서대로 안내합니다. 미리 허용하면 허용 창 없이 바로 진행돼요.
+export function AndroidSetupGuide({
+  browser,
+  installed,
+}: {
+  browser: BrowserKind;
+  installed: boolean;
+}) {
+  const app = browser === 'samsung' ? '삼성 인터넷' : 'Chrome';
+  return (
+    <details className="detail-alert setup-guide" open>
+      <summary>알림 받기 전에 휴대폰 설정을 먼저 확인해 주세요</summary>
+      <ol>
+        <li>
+          휴대폰 <strong>설정 → 애플리케이션 → {app}</strong>
+          {installed ? '(목록에 청약모아가 있으면 청약모아도)' : ''} → <strong>알림</strong>에서
+          ‘알림 허용’을 켜 주세요.
+        </li>
+        {browser === 'samsung' ? (
+          <li>
+            삼성 인터넷 <strong>메뉴(≡) → 설정 → 사이트 및 다운로드 → 알림</strong>에서 ‘알림 허용
+            요청’을 켜고, 청약모아가 차단 목록에 있으면 허용으로 바꿔 주세요.
+          </li>
+        ) : (
+          <li>
+            Chrome 앱을 열고 <strong>메뉴(⋮) → 설정 → 사이트 설정 → 알림</strong>에서 ‘알림’을 켜고
+            ‘조용한 메시지 사용’은 꺼 주세요. 청약모아가 차단 목록에 있으면 허용으로 바꿔 주세요.
+          </li>
+        )}
+        <li>이 화면으로 돌아와 아래 ‘새 공고 알림 받기’를 눌러 주세요.</li>
+      </ol>
+      <p className="helper">
+        바탕화면 바로가기·설치한 앱은 {app}의 알림 설정을 그대로 따라요. 보안상 웹 페이지에서 휴대폰
+        설정 화면을 바로 열 수는 없어서 순서대로 안내해 드려요.
+      </p>
+    </details>
+  );
+}
+
 export function applicationServerKey(key: string) {
   const base64 = (key + '='.repeat((4 - (key.length % 4)) % 4))
     .replaceAll('-', '+')
@@ -212,7 +252,34 @@ export function PushSettings({
     [status, setStatus] = useState(''),
     [problem, setProblem] = useState<PermissionProblem | null>(null);
   const runRef = useRef(0);
+  const [elapsed, setElapsed] = useState(0);
   const browser = detectBrowser();
+  const android = /Android/i.test(navigator.userAgent);
+
+  // 설정 앱에서 허용하고 돌아오면 바뀐 권한을 바로 반영합니다.
+  useEffect(() => {
+    if (support !== 'supported') return;
+    const refresh = () => {
+      if (document.visibilityState === 'visible') setPermission(window.Notification.permission);
+    };
+    document.addEventListener('visibilitychange', refresh);
+    return () => document.removeEventListener('visibilitychange', refresh);
+  }, [support]);
+
+  // 진행 중에는 몇 초째인지 보여줘서 멈춘 것인지 기다리는 중인지 알 수 있게 합니다.
+  useEffect(() => {
+    if (!busy) return;
+    setElapsed(0);
+    const started = Date.now();
+    const timer = setInterval(() => setElapsed(Math.floor((Date.now() - started) / 1000)), 1000);
+    return () => clearInterval(timer);
+  }, [busy]);
+
+  function cancel() {
+    runRef.current++;
+    setBusy(false);
+    setStatus('설정을 멈췄어요. 위 안내대로 휴대폰 설정에서 알림을 허용한 뒤 다시 눌러 주세요.');
+  }
 
   const check = useCallback(async () => {
     if (support !== 'supported') return;
@@ -241,11 +308,18 @@ export function PushSettings({
         '휴대폰이 응답하지 않아 설정을 멈췄어요. 앱을 완전히 닫았다가 다시 연 뒤 시도해 주세요. (시간 초과)',
       );
     }, 90_000);
+    // 취소했거나 시간이 지난 시도의 결과는 화면에 반영하지 않습니다.
+    const live = () => runRef.current === run;
+    const say = (message: string) => {
+      if (live()) setStatus(message);
+    };
     try {
       // iPhone은 버튼을 누른 직후에만 권한 요청 창을 띄울 수 있어 가장 먼저 요청합니다.
       // 설치한 Android 앱(독립 화면)에서는 Chrome이 권한 창을 주소창 아이콘으로만 띄워
       // 화면에 보이지 않을 수 있어, 응답이 없으면 설정에서 허용하도록 안내합니다.
-      setStatus('알림 허용 창을 띄웠어요. 휴대폰 화면에서 ‘허용’을 눌러 주세요.');
+      say(
+        '알림 허용 창을 띄웠어요. 휴대폰 화면에서 ‘허용’을 눌러 주세요. 창이 보이지 않으면 ‘멈추기’를 누르고 위 안내대로 설정에서 허용해 주세요.',
+      );
       setProblem(null);
       const askedAt = Date.now();
       const before = window.Notification.permission;
@@ -256,27 +330,28 @@ export function PushSettings({
             ? 'granted'
             : await withTimeout(window.Notification.requestPermission(), 30_000, 'timeout');
       } catch {
-        setProblem('timeout');
-        setStatus('');
+        if (live()) setProblem('timeout');
+        say('');
         return;
       }
+      if (!live()) return;
       setPermission(result);
       if (result !== 'granted') {
         // 사람이 창을 보고 고르기엔 너무 빨리 끝났으면 브라우저가 창 없이 막은 것으로 봅니다.
         const fast = Date.now() - askedAt < 1500;
         if (result === 'denied') setProblem(fast && before !== 'denied' ? 'silent' : 'denied');
         else if (fast) setProblem('silent');
-        else setStatus('알림을 허용하지 않았어요. 다시 눌러 ‘허용’을 선택해 주세요.');
-        if (result === 'denied' || fast) setStatus('');
+        else say('알림을 허용하지 않았어요. 다시 눌러 ‘허용’을 선택해 주세요.');
+        if (result === 'denied' || fast) say('');
         return;
       }
-      setStatus('앱 알림 기능을 준비하고 있어요…');
+      say('앱 알림 기능을 준비하고 있어요…');
       const registration = await activeRegistration(15_000).catch(() => {
         throw new Error(
           '앱 알림 기능을 준비하지 못했어요. 페이지를 새로고침하거나 앱을 완전히 닫았다가 다시 연 뒤 시도해 주세요. (1단계)',
         );
       });
-      setStatus('휴대폰에 알림 주소를 요청하고 있어요…');
+      say('휴대폰에 알림 주소를 요청하고 있어요…');
       const subscription = await withTimeout(
         registration.pushManager.getSubscription().then(
           (current) =>
@@ -295,7 +370,7 @@ export function PushSettings({
           `휴대폰에서 알림 주소를 받지 못했어요. 잠시 후 다시 시도해 주세요. (2단계 · ${name})`,
         );
       });
-      setStatus('알림 설정을 저장하고 있어요…');
+      say('알림 설정을 저장하고 있어요…');
       await withTimeout(
         requestFn(SUBSCRIPTION_PATH, {
           method: 'POST',
@@ -311,10 +386,10 @@ export function PushSettings({
       });
       if (runRef.current !== run) return;
       setSubscribed(true);
-      setStatus('새 공고 알림을 켰어요. 매일 새 공고가 반영되면 알려드릴게요.');
+      say('새 공고 알림을 켰어요. 매일 새 공고가 반영되면 알려드릴게요.');
     } catch (cause) {
       if (runRef.current === run)
-        setStatus(errorMessage(cause) || '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
+        say(errorMessage(cause) || '알림을 켜지 못했어요. 잠시 후 다시 시도해 주세요.');
     } finally {
       clearTimeout(watchdog);
       if (runRef.current === run) setBusy(false);
@@ -371,6 +446,12 @@ export function PushSettings({
           화면에 추가한 앱으로 열어 주세요.
         </div>
       )}
+      {support === 'supported' &&
+        android &&
+        !subscribed &&
+        !problem &&
+        permission !== 'granted' &&
+        permission !== 'denied' && <AndroidSetupGuide browser={browser} installed={installed} />}
       {support === 'supported' && !busy && (problem || permission === 'denied') && (
         <PermissionGuide
           browser={browser}
@@ -390,7 +471,12 @@ export function PushSettings({
             </button>
           ) : (
             <button className="primary" disabled={busy || subscribed === null} onClick={enable}>
-              {busy ? '설정 중…' : '새 공고 알림 받기'}
+              {busy ? `설정 중… ${elapsed}초` : '새 공고 알림 받기'}
+            </button>
+          )}
+          {busy && !subscribed && (
+            <button className="secondary push-cancel" onClick={cancel}>
+              멈추기
             </button>
           )}
         </div>

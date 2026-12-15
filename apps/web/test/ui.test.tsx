@@ -875,3 +875,45 @@ test('설치한 Galaxy Chrome 앱에서 서비스 워커가 응답하지 않아�
   assert.ok(container.textContent.includes('새 공고 알림 받기'));
   assert.ok(container.querySelector('.push-version').textContent.startsWith('앱 버전'));
 });
+
+test('Android에서 알림 받기 전에 휴대폰·Chrome 알림 설정 순서를 먼저 보여준다', async (t) => {
+  const { container } = await setup(t, {
+    readOnly: true,
+    pushKey: 'BPublicKey',
+    beforeRender: (w) => pushBrowser(w, { userAgent: chromeUA }),
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  const guide = container.querySelector('.setup-guide');
+  assert.ok(guide.textContent.includes('설정 → 애플리케이션 → Chrome'));
+  assert.ok(guide.textContent.includes('사이트 설정 → 알림'));
+  assert.ok(guide.textContent.includes('바탕화면 바로가기'));
+});
+
+test('이미 알림을 허용한 Android에서는 사전 설정 안내를 숨긴다', async (t) => {
+  const { container } = await setup(t, {
+    readOnly: true,
+    pushKey: 'BPublicKey',
+    beforeRender: (w) => pushBrowser(w, { userAgent: chromeUA, permission: 'granted' }),
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  assert.equal(container.querySelector('.setup-guide'), null);
+});
+
+test('허용 창이 보이지 않아 기다리는 중에도 멈추기로 바로 빠져나올 수 있다', async (t) => {
+  const { container } = await setup(t, {
+    readOnly: true,
+    pushKey: 'BPublicKey',
+    beforeRender: (w) =>
+      pushBrowser(w, { userAgent: chromeUA, request: () => new Promise(() => {}) }),
+  });
+  await act(async () => container.querySelector('.notify-button').click());
+  const enable = [...container.querySelectorAll('.push-settings button')].find(
+    (b) => b.textContent === '새 공고 알림 받기',
+  );
+  await act(async () => enable.click());
+  assert.ok(container.textContent.includes('설정 중… 0초'));
+  await act(async () => container.querySelector('.push-cancel').click());
+  assert.ok(container.textContent.includes('설정을 멈췄어요'));
+  assert.ok(container.textContent.includes('새 공고 알림 받기'));
+  assert.equal(container.querySelector('.push-cancel'), null);
+});
